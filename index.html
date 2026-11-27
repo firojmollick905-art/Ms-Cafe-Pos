@@ -718,6 +718,7 @@
 
   <script>
     const STORAGE_KEY = 'MS_CAFE_POS_V1_STATE';
+    const STATE_VERSION = 3;
     const SYNC_CHANNEL_NAME = 'MS_CAFE_POS_SYNC_CHANNEL';
 
     let isPosSessionUnlocked = false;
@@ -754,6 +755,7 @@
 
     function createInitialState() {
       return {
+        version: STATE_VERSION,
         updatedAt: Date.now(),
         activeView: 'dashboard',
         selectedDate: '2026-11-17',
@@ -914,6 +916,20 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
+          if (!parsed || parsed.version !== STATE_VERSION) {
+            const fresh = createInitialState();
+            if (parsed && parsed.authCredentials) fresh.authCredentials = parsed.authCredentials;
+            if (parsed && parsed.settings) {
+              fresh.settings = {
+                ...fresh.settings,
+                firebaseDbUrl: parsed.settings.firebaseDbUrl || '',
+                firebaseRoom: parsed.settings.firebaseRoom || 'MSCafe2026',
+                stationName: parsed.settings.stationName || 'PC-1 (Counter)'
+              };
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+            return fresh;
+          }
           const base = createInitialState();
           return {
             ...base,
@@ -949,6 +965,7 @@
     }
 
     function saveState(pushRemote = true) {
+      state.version = STATE_VERSION;
       state.updatedAt = Date.now();
       state.settings.lastSyncTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       try {
@@ -997,18 +1014,6 @@
 
     function getComputedMetrics() {
       const m = state.metrics;
-      let cashTotal = Number(m.cashTotal) || 0;
-      let onlineTotal = Number(m.onlineTotal) || 0;
-
-      if (cashTotal === 0 && onlineTotal === 0 && state.orders.length > 0) {
-        state.orders.forEach(o => {
-          if (o.status === 'Completed' || (o.payment && o.payment !== 'Unpaid')) {
-            if (o.payment === 'Cash') cashTotal += Number(o.amount) || 0;
-            else if (o.payment === 'UPI' || o.payment === 'Card') onlineTotal += Number(o.amount) || 0;
-          }
-        });
-      }
-
       return {
         totalSales: m.baseSales + m.extraSales,
         totalOrders: m.baseOrders + m.extraOrders,
@@ -1016,8 +1021,8 @@
         takeaway: m.baseTakeaway + m.extraTakeaway,
         delivery: m.baseDelivery + m.extraDelivery,
         profit: m.baseProfit + m.extraProfit,
-        cashTotal,
-        onlineTotal,
+        cashTotal: Number(m.cashTotal) || 0,
+        onlineTotal: Number(m.onlineTotal) || 0,
         kotCount: state.orders.filter(o => o.status === 'In Kitchen' || o.status === 'Preparing').length,
         kotPrintTotal: (state.kotPrintStats && state.kotPrintStats.totalPrints) || 0
       };
@@ -1028,7 +1033,7 @@
         broadcastChannel = new BroadcastChannel(SYNC_CHANNEL_NAME);
         broadcastChannel.onmessage = (event) => {
           if (event.data && event.data.type === 'STATE_UPDATE' && event.data.payload) {
-            if (event.data.payload.updatedAt > state.updatedAt) {
+            if (event.data.payload.version === STATE_VERSION && event.data.payload.updatedAt > state.updatedAt) {
               state = { ...createInitialState(), ...event.data.payload };
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               renderAll();
@@ -1039,7 +1044,7 @@
       window.addEventListener('storage', (e) => {
         if (e.key === STORAGE_KEY && e.newValue) {
           const incoming = JSON.parse(e.newValue);
-          if (incoming.updatedAt > state.updatedAt) {
+          if (incoming && incoming.version === STATE_VERSION && incoming.updatedAt > state.updatedAt) {
             state = { ...createInitialState(), ...incoming };
             renderAll();
           }
@@ -1077,7 +1082,7 @@
       const res = await fetch(url);
       if (!res.ok) return;
       const remote = await res.json();
-      if (remote && remote.updatedAt && remote.updatedAt > state.updatedAt) {
+      if (remote && remote.version === STATE_VERSION && remote.updatedAt && remote.updatedAt > state.updatedAt) {
         state = { ...createInitialState(), ...remote };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderAll();
@@ -2616,6 +2621,48 @@
       showToast('Expense logged');
     }
 
+    function csvEscape(v) {
+      const s = String(v === undefined || v === null ? '' : v);
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+
+    function downloadReportExcelCsv() {
+      const m = getComputedMetrics();
+      const totalExp = state.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const totalPur = state.purchases.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+      const rows = [
+        ['MS CAFE & RESTAURANT - REPORT', state.selectedDate || '2026-11-17', state.branch || 'Main Branch'],
+        [],
+        ['Metric', 'Value'],
+        ['Gross Sales', m.totalSales],
+        ['Cash Payment', m.cashTotal],
+        ['Online Payment (UPI/Card)', m.onlineTotal],
+        ['Total Orders', m.totalOrders],
+        ['KOT Printed Count', m.kotPrintTotal],
+        ['Total Purchases', totalPur],
+        ['Total Expenses', totalExp],
+        ['Net Profit', m.profit],
+        [],
+        ['Order #', 'Type', 'Table', 'Payment', 'Items', 'Time', 'Amount', 'Status'],
+        ...state.orders.map(o => [o.id, o.type, o.table, o.payment, o.items, o.time, o.amount, o.status])
+      ];
+
+      const csvContent = rows.map(r => r.map(csvEscape).join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MS_CAFE_REPORT_${state.selectedDate || '2026-11-17'}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Excel report (.csv) downloaded');
+    }
+
+    function downloadReportPdf() {
+      window.print();
+    }
+
     function renderReportsView() {
       const m = getComputedMetrics();
       const totalExp = state.expenses.reduce((s, e) => s + e.amount, 0);
@@ -2623,8 +2670,18 @@
       return `
         <div class="card-surface p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-white">Sales, Payment &amp; Profit Reports</h2>
-            <button onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">Print / Save PDF</button>
+            <div>
+              <h2 class="text-base font-bold text-white">Sales, Payment &amp; Profit Reports</h2>
+              <p class="text-xs text-slate-400">Download report in Excel (.csv) or PDF format.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="downloadReportExcelCsv()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">
+                Download Excel
+              </button>
+              <button onclick="downloadReportPdf()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
+                Download PDF
+              </button>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
             <div class="card-elevated p-3.5">
@@ -3697,7 +3754,7 @@
       reader.onload = (e) => {
         try {
           const imported = JSON.parse(e.target.result);
-          state = { ...createInitialState(), ...imported, updatedAt: Date.now() };
+          state = { ...createInitialState(), ...imported, version: STATE_VERSION, updatedAt: Date.now() };
           saveState(true);
           closeSyncModal();
           renderAll();
