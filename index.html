@@ -243,7 +243,7 @@
         </div>
 
         <!-- Sidebar Multi-Device Sync Card -->
-        <div class="p-3 border-t border-slate-800/90">
+        <div class="p-3 border-t border-slate-800/90 space-y-2">
           <div class="card-elevated p-3 space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-[11px] font-bold text-amber-300">2 PC + 1 Android Sync</span>
@@ -255,6 +255,12 @@
               class="w-full mt-1 py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-amber-300 border border-slate-700 transition"
             >
               Sync / Export / Import
+            </button>
+            <button
+              onclick="resetTodaySalesAndState()"
+              class="w-full py-1.5 px-2.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-[11px] font-bold text-rose-200 border border-rose-500/40 transition"
+            >
+              Reset Today Sales to ₹0
             </button>
           </div>
         </div>
@@ -755,7 +761,7 @@
         chartRange: 'Today',
         selectedCategory: 'All',
         posOrderType: 'Dine In',
-        posTableId: 'T3',
+        posTableId: 'T1',
         posCustomerPhone: '',
         posCustomerName: '',
         posPaymentMethod: 'Cash',
@@ -765,57 +771,9 @@
           totalPrints: 0,
           history: []
         },
-        tableOrders: {
-          T1: {
-            orderId: '#134',
-            customerName: 'Rohan Das',
-            customerPhone: '9830011223',
-            paymentMethod: 'Card',
-            startedAt: '06:18 PM',
-            items: [
-              { menuId: 'M01', name: 'Chicken Dum Biryani', price: 240, qty: 2 },
-              { menuId: 'M14', name: 'Masala Chai', price: 30, qty: 2 }
-            ]
-          },
-          T3: {
-            orderId: '#138',
-            customerName: 'Ananya Sen',
-            customerPhone: '9830044556',
-            paymentMethod: 'Cash',
-            startedAt: '07:12 PM',
-            items: [
-              { menuId: 'M03', name: 'Paneer Tikka Masala', price: 210, qty: 2 },
-              { menuId: 'M11', name: 'Double Chicken Roll', price: 110, qty: 2 }
-            ]
-          },
-          T6: {
-            orderId: '#136',
-            customerName: 'Priya Saha',
-            customerPhone: '9007788991',
-            paymentMethod: 'UPI',
-            startedAt: '06:54 PM',
-            items: [
-              { menuId: 'M02', name: 'Mutton Handi Biryani', price: 320, qty: 2 },
-              { menuId: 'M05', name: 'Chicken Tandoori Half', price: 260, qty: 2 }
-            ]
-          },
-          T8: {
-            orderId: '#139',
-            customerName: 'Arjun Bose',
-            customerPhone: '',
-            paymentMethod: 'Cash',
-            startedAt: '07:21 PM',
-            items: [
-              { menuId: 'M09', name: 'Chicken Hakka Noodles', price: 170, qty: 3 },
-              { menuId: 'M15', name: 'Café Cold Coffee', price: 90, qty: 3 }
-            ]
-          }
-        },
+        tableOrders: {},
         billDeletionLogs: [],
-        cart: [
-          { menuId: 'M03', name: 'Paneer Tikka Masala', price: 210, qty: 2 },
-          { menuId: 'M11', name: 'Double Chicken Roll', price: 110, qty: 2 }
-        ],
+        cart: [],
         metrics: {
           baseSales: 0,
           baseOrders: 0,
@@ -828,31 +786,27 @@
           extraDineIn: 0,
           extraTakeaway: 0,
           extraDelivery: 0,
-          extraProfit: 0
+          extraProfit: 0,
+          cashTotal: 0,
+          onlineTotal: 0
         },
         hourlySalesToday: {
           labels: ['11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM', '7 PM', '8 PM', '9 PM', '10 PM'],
           values: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         },
         tables: [
-          { id: 'T1', status: 'Occupied', elapsedMin: 56, guest: 'Rohan Das', amount: 540 },
+          { id: 'T1', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
           { id: 'T2', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
-          { id: 'T3', status: 'Occupied', elapsedMin: 25, guest: 'Ananya Sen', amount: 680 },
+          { id: 'T3', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
           { id: 'T4', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
-          { id: 'T5', status: 'Reserved', elapsedMin: 0, guest: '7:00 PM', amount: 0 },
-          { id: 'T6', status: 'Occupied', elapsedMin: 40, guest: 'Priya Saha', amount: 1240 },
+          { id: 'T5', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
+          { id: 'T6', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
           { id: 'T7', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
-          { id: 'T8', status: 'Occupied', elapsedMin: 18, guest: 'Arjun Bose', amount: 780 },
+          { id: 'T8', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
           { id: 'T9', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
           { id: 'T10', status: 'Available', elapsedMin: 0, guest: '', amount: 0 }
         ],
-        orders: [
-          { id: '#138', type: 'Dine In', table: 'T3', items: 'Paneer Tikka Masala x2, Double Chicken Roll x2', amount: 680, status: 'In Kitchen', payment: 'Cash', time: '07:12 PM', kotPrintCount: 0 },
-          { id: '#137', type: 'Delivery', table: '-', items: 'Chicken Hakka Noodles x2, Chilli Chicken Dry x1', amount: 540, status: 'Preparing', payment: 'UPI', time: '07:03 PM', kotPrintCount: 0 },
-          { id: '#136', type: 'Dine In', table: 'T6', items: 'Mutton Handi Biryani x2, Chicken Tandoori Half x2', amount: 1240, status: 'Ready', payment: 'UPI', time: '06:54 PM', kotPrintCount: 0 },
-          { id: '#135', type: 'Takeaway', table: '-', items: 'Veg Schezwan Fried Rice x2, Masala Chai x2', amount: 420, status: 'Completed', payment: 'Cash', time: '06:35 PM', kotPrintCount: 0 },
-          { id: '#134', type: 'Dine In', table: 'T1', items: 'Chicken Dum Biryani x2, Masala Chai x2', amount: 950, status: 'Completed', payment: 'Card', time: '06:18 PM', kotPrintCount: 0 }
-        ],
+        orders: [],
         menu: [
           { id: 'M01', name: 'Chicken Dum Biryani', category: 'Biryani', price: 240, available: true },
           { id: 'M02', name: 'Mutton Handi Biryani', category: 'Biryani', price: 320, available: true },
@@ -870,46 +824,13 @@
           { id: 'M14', name: 'Masala Chai', category: 'Tea / Coffee', price: 30, available: true },
           { id: 'M15', name: 'Café Cold Coffee', category: 'Tea / Coffee', price: 90, available: true }
         ],
-        inventory: [
-          { id: 'INV-1', name: 'Basmati Rice (Premium)', unit: 'kg', stock: 42, reorder: 15 },
-          { id: 'INV-2', name: 'Fresh Chicken', unit: 'kg', stock: 18, reorder: 10 },
-          { id: 'INV-3', name: 'Paneer Block', unit: 'kg', stock: 9, reorder: 5 },
-          { id: 'INV-4', name: 'Refined Cooking Oil', unit: 'L', stock: 24, reorder: 10 },
-          { id: 'INV-5', name: 'Tea Dust & Coffee Beans', unit: 'kg', stock: 7, reorder: 3 }
-        ],
-        purchases: [
-          { id: 'PUR-901', vendor: 'Bengal Agro Mart', item: 'Basmati Rice + Spices', amount: 6400, date: '2026-11-17' },
-          { id: 'PUR-902', vendor: 'Metro Fresh Meats', item: 'Chicken & Mutton Cuts', amount: 8950, date: '2026-11-17' }
-        ],
-        expenses: [
-          { id: 'EXP-501', category: 'LPG & Utilities', note: 'Commercial Kitchen Cylinder & Power', amount: 2450, date: '2026-11-17' },
-          { id: 'EXP-502', category: 'Packaging', note: 'Biryani Containers & Carry Bags', amount: 1180, date: '2026-11-17' }
-        ],
-        customers: [
-          { id: 'CUS-1', name: 'Ananya Sen', phone: '9830044556', visits: 14, spend: 9420 },
-          { id: 'CUS-2', name: 'Rohan Das', phone: '9830011223', visits: 9, spend: 6150 },
-          { id: 'CUS-3', name: 'Priya Saha', phone: '9007788991', visits: 6, spend: 4880 }
-        ],
-        staff: [
-          { id: 'STF-01', name: 'Subhajit Mondal', role: 'Owner / Admin', pin: '1234', shift: 'Full Day', active: true, canPos: true, canKot: true, canInventory: true, canReports: true, monthlySalary: 22000, advanceTaken: 3000, presentDays: 24, halfDays: 0, absentDays: 0, salaryPaid: false },
-          { id: 'STF-02', name: 'Dipak Shaw', role: 'Head Chef (KOT)', pin: '2222', shift: 'Morning - Night', active: true, canPos: false, canKot: true, canInventory: true, canReports: false, monthlySalary: 16500, advanceTaken: 2000, presentDays: 23, halfDays: 1, absentDays: 0, salaryPaid: false },
-          { id: 'STF-03', name: 'Riya Chatterjee', role: 'Cashier & POS', pin: '3333', shift: '11 AM - 11 PM', active: true, canPos: true, canKot: true, canInventory: false, canReports: false, monthlySalary: 14000, advanceTaken: 1500, presentDays: 24, halfDays: 0, absentDays: 0, salaryPaid: false },
-          { id: 'STF-04', name: 'Suman Halder', role: 'Captain / Waiter', pin: '4444', shift: 'Evening Shift', active: true, canPos: true, canKot: true, canInventory: false, canReports: false, monthlySalary: 11500, advanceTaken: 1000, presentDays: 22, halfDays: 1, absentDays: 1, salaryPaid: false }
-        ],
-        attendanceLogs: {
-          '2026-11-17': {
-            'STF-01': 'Present',
-            'STF-02': 'Present',
-            'STF-03': 'Present',
-            'STF-04': 'Half Day'
-          }
-        },
-        advanceHistory: [
-          { id: 'ADV-101', staffId: 'STF-01', staffName: 'Subhajit Mondal', amount: 3000, note: 'Personal emergency', date: '2026-11-17' },
-          { id: 'ADV-102', staffId: 'STF-02', staffName: 'Dipak Shaw', amount: 2000, note: 'Festival advance', date: '2026-11-17' },
-          { id: 'ADV-103', staffId: 'STF-03', staffName: 'Riya Chatterjee', amount: 1500, note: 'Travel advance', date: '2026-11-17' },
-          { id: 'ADV-104', staffId: 'STF-04', staffName: 'Suman Halder', amount: 1000, note: 'Medical advance', date: '2026-11-17' }
-        ],
+        inventory: [],
+        purchases: [],
+        expenses: [],
+        customers: [],
+        staff: [],
+        attendanceRecords: [],
+        advanceHistory: [],
         settings: {
           cafeName: 'MS CAFE & RESTAURANT',
           sinceYear: '2024',
@@ -941,6 +862,28 @@
     let lastPrintedOrder = null;
 
     const btSession = { device: null, characteristic: null, connected: false, deviceName: '' };
+
+    function resetTodaySalesAndState() {
+      if (!isAdminRole()) {
+        showToast('Admin access required to reset sales');
+        return;
+      }
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
+      const keepCreds = state.authCredentials;
+      const keepSession = state.authSession;
+      const keepSettings = state.settings;
+      const keepMenu = state.menu;
+      state = createInitialState();
+      state.authCredentials = keepCreds;
+      state.authSession = keepSession;
+      state.settings = keepSettings;
+      state.menu = keepMenu;
+      saveState(true);
+      renderAll();
+      showToast('Today Sales reset to ₹0');
+    }
 
     function applySessionGateState() {
       const modal = document.getElementById('auth-modal');
@@ -985,8 +928,10 @@
                 ? parsed.kotPrintStats.history
                 : base.kotPrintStats.history
             },
-            attendanceLogs: { ...base.attendanceLogs, ...(parsed.attendanceLogs || {}) },
+            attendanceRecords: Array.isArray(parsed.attendanceRecords) ? parsed.attendanceRecords : base.attendanceRecords,
             advanceHistory: Array.isArray(parsed.advanceHistory) ? parsed.advanceHistory : base.advanceHistory,
+            inventory: Array.isArray(parsed.inventory) ? parsed.inventory : base.inventory,
+            staff: Array.isArray(parsed.staff) ? parsed.staff : base.staff,
             tableOrders: { ...base.tableOrders, ...(parsed.tableOrders || {}) },
             metrics: { ...base.metrics, ...(parsed.metrics || {}) },
             hourlySalesToday: { ...base.hourlySalesToday, ...(parsed.hourlySalesToday || {}) },
@@ -1052,6 +997,18 @@
 
     function getComputedMetrics() {
       const m = state.metrics;
+      let cashTotal = Number(m.cashTotal) || 0;
+      let onlineTotal = Number(m.onlineTotal) || 0;
+
+      if (cashTotal === 0 && onlineTotal === 0 && state.orders.length > 0) {
+        state.orders.forEach(o => {
+          if (o.status === 'Completed' || (o.payment && o.payment !== 'Unpaid')) {
+            if (o.payment === 'Cash') cashTotal += Number(o.amount) || 0;
+            else if (o.payment === 'UPI' || o.payment === 'Card') onlineTotal += Number(o.amount) || 0;
+          }
+        });
+      }
+
       return {
         totalSales: m.baseSales + m.extraSales,
         totalOrders: m.baseOrders + m.extraOrders,
@@ -1059,6 +1016,8 @@
         takeaway: m.baseTakeaway + m.extraTakeaway,
         delivery: m.baseDelivery + m.extraDelivery,
         profit: m.baseProfit + m.extraProfit,
+        cashTotal,
+        onlineTotal,
         kotCount: state.orders.filter(o => o.status === 'In Kitchen' || o.status === 'Preparing').length,
         kotPrintTotal: (state.kotPrintStats && state.kotPrintStats.totalPrints) || 0
       };
@@ -1418,34 +1377,34 @@
               <span class="w-6 h-6 rounded-lg bg-emerald-400/20 flex items-center justify-center font-extrabold text-emerald-300">₹</span>
             </div>
             <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${formatINR(m.totalSales)}</div>
-            <div class="text-[11px] font-bold text-emerald-300">Live Counter</div>
+            <div class="text-[11px] font-bold text-emerald-300">Today's Sales</div>
           </div>
 
           <div class="kpi-blue rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
             <div class="flex items-center justify-between text-xs font-semibold text-blue-100/90">
-              <span>Total Orders</span>
-              <span class="w-6 h-6 rounded-lg bg-blue-400/20 flex items-center justify-center text-blue-200 font-bold">#</span>
+              <span>Cash Payment</span>
+              <span class="w-6 h-6 rounded-lg bg-blue-400/20 flex items-center justify-center text-blue-200 font-bold">₹</span>
             </div>
-            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.totalOrders}</div>
-            <div class="text-[11px] font-bold text-emerald-300">Today's Orders</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${formatINR(m.cashTotal)}</div>
+            <div class="text-[11px] font-bold text-blue-200">Cash Counter</div>
           </div>
 
           <div class="kpi-amber rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
             <div class="flex items-center justify-between text-xs font-semibold text-amber-100/90">
-              <span>Dine In Orders</span>
-              <span class="w-6 h-6 rounded-lg bg-amber-400/20 flex items-center justify-center text-amber-200 text-xs font-bold">DI</span>
+              <span>Online Payment</span>
+              <span class="w-6 h-6 rounded-lg bg-amber-400/20 flex items-center justify-center text-amber-200 text-xs font-bold">UPI</span>
             </div>
-            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.dineIn}</div>
-            <div class="text-[11px] text-amber-200/80">Tables T1–T10</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${formatINR(m.onlineTotal)}</div>
+            <div class="text-[11px] text-amber-200/80">UPI &amp; Card</div>
           </div>
 
           <div class="kpi-purple rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
             <div class="flex items-center justify-between text-xs font-semibold text-purple-100/90">
-              <span>Takeaway</span>
-              <span class="w-6 h-6 rounded-lg bg-purple-400/20 flex items-center justify-center text-purple-200 text-xs font-bold">TK</span>
+              <span>Total Orders</span>
+              <span class="w-6 h-6 rounded-lg bg-purple-400/20 flex items-center justify-center text-purple-200 text-xs font-bold">#</span>
             </div>
-            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.takeaway}</div>
-            <div class="text-[11px] text-purple-200/80">Counter Pickup</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.totalOrders}</div>
+            <div class="text-[11px] text-purple-200/80">DI: ${m.dineIn} • TK: ${m.takeaway} • DL: ${m.delivery}</div>
           </div>
 
           <div class="kpi-rose rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
@@ -1582,7 +1541,7 @@
             </button>
 
             <button
-              onclick="openPrintBillForOrder(state.orders[0])"
+              onclick="state.orders[0] ? openPrintBillForOrder(state.orders[0]) : showToast('No bill to print yet')"
               class="action-teal rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"
             >
               <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1605,33 +1564,37 @@
             </div>
 
             <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead>
-                  <tr class="border-b border-slate-800 text-slate-400">
-                    <th class="py-2 pr-2">#</th>
-                    <th class="py-2 px-2">Type</th>
-                    <th class="py-2 px-2">Table</th>
-                    <th class="py-2 px-2">Amount</th>
-                    <th class="py-2 pl-2 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/70">
-                  ${recent.map(o => `
-                    <tr onclick="openPrintBillForOrderById('${o.id}')" class="hover:bg-slate-800/50 cursor-pointer">
-                      <td class="py-2 pr-2 font-bold text-slate-200">${o.id}</td>
-                      <td class="py-2 px-2">
-                        <span class="inline-flex items-center gap-1.5 text-slate-200 whitespace-nowrap">
-                          ${renderOrderTypeIcon(o.type)}
-                          <span>${o.type}</span>
-                        </span>
-                      </td>
-                      <td class="py-2 px-2 text-slate-400">${o.table}</td>
-                      <td class="py-2 px-2 font-bold text-white whitespace-nowrap">${formatINR(o.amount)}</td>
-                      <td class="py-2 pl-2 text-right">${renderOrderStatusBadge(o.status)}</td>
+              ${recent.length === 0 ? `
+                <div class="py-8 text-center text-xs text-slate-400">No orders today yet. Tap <strong>New Order</strong> to create a bill.</div>
+              ` : `
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-slate-400">
+                      <th class="py-2 pr-2">#</th>
+                      <th class="py-2 px-2">Type</th>
+                      <th class="py-2 px-2">Pay</th>
+                      <th class="py-2 px-2">Amount</th>
+                      <th class="py-2 pl-2 text-right">Status</th>
                     </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${recent.map(o => `
+                      <tr onclick="openPrintBillForOrderById('${o.id}')" class="hover:bg-slate-800/50 cursor-pointer">
+                        <td class="py-2 pr-2 font-bold text-slate-200">${o.id}</td>
+                        <td class="py-2 px-2">
+                          <span class="inline-flex items-center gap-1.5 text-slate-200 whitespace-nowrap">
+                            ${renderOrderTypeIcon(o.type)}
+                            <span>${o.type}</span>
+                          </span>
+                        </td>
+                        <td class="py-2 px-2 text-slate-300">${o.payment || '-'}</td>
+                        <td class="py-2 px-2 font-bold text-white whitespace-nowrap">${formatINR(o.amount)}</td>
+                        <td class="py-2 pl-2 text-right">${renderOrderStatusBadge(o.status)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              `}
             </div>
           </div>
         </section>
@@ -1755,7 +1718,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 ${state.posOrderType === 'Dine In' ? `
                   <div>
-                    <label class="text-slate-400 block mb-1">Table (Persistent Load)</label>
+                    <label class="text-slate-400 block mb-1">Table</label>
                     <select onchange="handlePosTableSelectChange(this.value)" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
                       ${state.tables.map(t => `<option value="${t.id}" ${state.posTableId === t.id ? 'selected' : ''}>${t.id} (${t.status})</option>`).join('')}
                     </select>
@@ -1929,6 +1892,16 @@
       return kotNo;
     }
 
+    function addPaymentToTotals(amount, method) {
+      const amt = Number(amount) || 0;
+      if (amt <= 0) return;
+      if (method === 'Cash') {
+        state.metrics.cashTotal = (Number(state.metrics.cashTotal) || 0) + amt;
+      } else {
+        state.metrics.onlineTotal = (Number(state.metrics.onlineTotal) || 0) + amt;
+      }
+    }
+
     function submitPosOrder(initialStatus) {
       if (state.cart.length === 0) {
         showToast('Add items to cart first');
@@ -1940,15 +1913,12 @@
       const total = subtotal + gst;
       const estProfit = Math.round(total * 0.26);
 
-      const activeTblOrder = state.posOrderType === 'Dine In' ? state.tableOrders[state.posTableId] : null;
       const nextNum = state.metrics.extraOrders + 1;
-      const orderId = (activeTblOrder && activeTblOrder.orderId) ? activeTblOrder.orderId : ('#' + nextNum);
+      const orderId = '#' + nextNum;
       const itemsText = state.cart.map(c => `${c.name} x${c.qty}`).join(', ');
       const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const tableLabel = state.posOrderType === 'Dine In' ? state.posTableId : '-';
-
-      const existingIdx = state.orders.findIndex(o => o.id === orderId);
-      const prevKotCount = existingIdx >= 0 ? (state.orders[existingIdx].kotPrintCount || 0) : 0;
+      const payMethod = state.posPaymentMethod || 'Cash';
 
       const newOrder = {
         id: orderId,
@@ -1957,25 +1927,20 @@
         items: itemsText,
         amount: total,
         status: initialStatus,
-        payment: initialStatus === 'Completed' ? state.posPaymentMethod : 'Unpaid',
+        payment: payMethod,
         time: timeNow,
-        kotPrintCount: prevKotCount
+        kotPrintCount: 0
       };
 
-      if (existingIdx >= 0) {
-        const prevAmt = state.orders[existingIdx].amount || 0;
-        state.orders[existingIdx] = newOrder;
-        state.metrics.extraSales += (total - prevAmt);
-        state.metrics.extraProfit += Math.round((total - prevAmt) * 0.26);
-      } else {
-        state.orders.unshift(newOrder);
-        state.metrics.extraSales += total;
-        state.metrics.extraOrders += 1;
-        state.metrics.extraProfit += estProfit;
-        if (state.posOrderType === 'Dine In') state.metrics.extraDineIn += 1;
-        else if (state.posOrderType === 'Takeaway') state.metrics.extraTakeaway += 1;
-        else state.metrics.extraDelivery += 1;
-      }
+      state.orders.unshift(newOrder);
+      state.metrics.extraSales += total;
+      state.metrics.extraOrders += 1;
+      state.metrics.extraProfit += estProfit;
+      addPaymentToTotals(total, payMethod);
+
+      if (state.posOrderType === 'Dine In') state.metrics.extraDineIn += 1;
+      else if (state.posOrderType === 'Takeaway') state.metrics.extraTakeaway += 1;
+      else state.metrics.extraDelivery += 1;
 
       if (state.posOrderType === 'Dine In') {
         const tbl = state.tables.find(t => t.id === state.posTableId);
@@ -1992,14 +1957,14 @@
             orderId,
             customerName: state.posCustomerName,
             customerPhone: state.posCustomerPhone,
-            paymentMethod: state.posPaymentMethod,
-            startedAt: (activeTblOrder && activeTblOrder.startedAt) || timeNow,
+            paymentMethod: payMethod,
+            startedAt: timeNow,
             items: state.cart.map(i => ({ ...i }))
           };
           if (tbl) {
             tbl.status = 'Occupied';
             tbl.elapsedMin = tbl.elapsedMin || 1;
-            tbl.guest = state.posCustomerName || tbl.guest || 'Dine-In Guest';
+            tbl.guest = state.posCustomerName || 'Dine-In Guest';
             tbl.amount = total;
           }
         }
@@ -2014,11 +1979,11 @@
         saveState(true);
         renderAll();
         openPrintKotForOrder(newOrder, kotNo);
-        showToast(`${kotNo} sent & printed (Total KOT Prints: ${state.kotPrintStats.totalPrints})`);
+        showToast(`${kotNo} sent & printed (${payMethod}: ${formatINR(total)})`);
       } else {
         saveState(true);
         renderAll();
-        showToast(`Order ${orderId} settled (${formatINR(total)})`);
+        showToast(`Order ${orderId} settled via ${payMethod} (${formatINR(total)})`);
         openPrintBillForOrder(newOrder);
       }
     }
@@ -2176,9 +2141,6 @@
       if (!ord) return;
       const stages = ['In Kitchen', 'Preparing', 'Ready', 'Completed'];
       ord.status = stages[(stages.indexOf(ord.status) + 1) % stages.length];
-      if (ord.status === 'Completed' && ord.payment === 'Unpaid') {
-        ord.payment = 'Cash';
-      }
       saveState(true);
       renderAll();
       showToast(`Order ${ord.id} → ${ord.status}`);
@@ -2199,40 +2161,46 @@
               <button onclick="quickStartOrder('Dine In')" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">+ New Order</button>
             </div>
             <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead>
-                  <tr class="border-b border-slate-800 text-slate-400">
-                    <th class="py-2 pr-3">Order #</th>
-                    <th class="py-2 px-3">Type</th>
-                    <th class="py-2 px-3">Table</th>
-                    <th class="py-2 px-3">Items</th>
-                    <th class="py-2 px-3">Time</th>
-                    <th class="py-2 px-3">Amount</th>
-                    <th class="py-2 px-3">Status</th>
-                    <th class="py-2 pl-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/70">
-                  ${state.orders.map(o => `
-                    <tr class="hover:bg-slate-800/40">
-                      <td class="py-2.5 pr-3 font-bold text-amber-300">${o.id}</td>
-                      <td class="py-2.5 px-3">${o.type}</td>
-                      <td class="py-2.5 px-3">${o.table}</td>
-                      <td class="py-2.5 px-3 text-slate-300 max-w-xs truncate">${o.items}</td>
-                      <td class="py-2.5 px-3 text-slate-400">${o.time}</td>
-                      <td class="py-2.5 px-3 font-bold text-white">${formatINR(o.amount)}</td>
-                      <td class="py-2.5 px-3">
-                        <button onclick="cycleOrderStatus('${o.id}')" class="px-2.5 py-1 rounded bg-slate-800 text-amber-300 font-semibold">${o.status}</button>
-                      </td>
-                      <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1">
-                        <button onclick="reprintKotByOrderId('${o.id}')" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 font-semibold">KOT</button>
-                        <button onclick="openPrintBillForOrderById('${o.id}')" class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 font-semibold">Bill</button>
-                        <button onclick="requestDeleteBill('${o.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-semibold">Delete</button>
-                      </td>
+              ${state.orders.length === 0 ? `
+                <div class="py-8 text-center text-xs text-slate-400">No orders recorded yet.</div>
+              ` : `
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-slate-400">
+                      <th class="py-2 pr-3">Order #</th>
+                      <th class="py-2 px-3">Type</th>
+                      <th class="py-2 px-3">Table</th>
+                      <th class="py-2 px-3">Pay</th>
+                      <th class="py-2 px-3">Items</th>
+                      <th class="py-2 px-3">Time</th>
+                      <th class="py-2 px-3">Amount</th>
+                      <th class="py-2 px-3">Status</th>
+                      <th class="py-2 pl-3 text-right">Actions</th>
                     </tr>
-                  `).join('')}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${state.orders.map(o => `
+                      <tr class="hover:bg-slate-800/40">
+                        <td class="py-2.5 pr-3 font-bold text-amber-300">${o.id}</td>
+                        <td class="py-2.5 px-3">${o.type}</td>
+                        <td class="py-2.5 px-3">${o.table}</td>
+                        <td class="py-2.5 px-3 text-slate-200 font-semibold">${o.payment || '-'}</td>
+                        <td class="py-2.5 px-3 text-slate-300 max-w-xs truncate">${o.items}</td>
+                        <td class="py-2.5 px-3 text-slate-400">${o.time}</td>
+                        <td class="py-2.5 px-3 font-bold text-white">${formatINR(o.amount)}</td>
+                        <td class="py-2.5 px-3">
+                          <button onclick="cycleOrderStatus('${o.id}')" class="px-2.5 py-1 rounded bg-slate-800 text-amber-300 font-semibold">${o.status}</button>
+                        </td>
+                        <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1">
+                          <button onclick="reprintKotByOrderId('${o.id}')" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 font-semibold">KOT</button>
+                          <button onclick="openPrintBillForOrderById('${o.id}')" class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 font-semibold">Bill</button>
+                          <button onclick="requestDeleteBill('${o.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-semibold">Delete</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              `}
             </div>
           </div>
 
@@ -2308,9 +2276,17 @@
       const idx = state.orders.findIndex(o => o.id === pendingDeleteOrderId);
       if (idx >= 0) {
         const deleted = state.orders[idx];
+        const delAmt = Number(deleted.amount) || 0;
         state.orders.splice(idx, 1);
-        state.metrics.extraSales = Math.max(0, state.metrics.extraSales - (deleted.amount || 0));
-        state.metrics.extraProfit -= Math.round((deleted.amount || 0) * 0.26);
+        state.metrics.extraSales = Math.max(0, state.metrics.extraSales - delAmt);
+        state.metrics.extraOrders = Math.max(0, state.metrics.extraOrders - 1);
+        state.metrics.extraProfit -= Math.round(delAmt * 0.26);
+
+        if (deleted.payment === 'Cash') {
+          state.metrics.cashTotal = Math.max(0, (Number(state.metrics.cashTotal) || 0) - delAmt);
+        } else if (deleted.payment === 'UPI' || deleted.payment === 'Card') {
+          state.metrics.onlineTotal = Math.max(0, (Number(state.metrics.onlineTotal) || 0) - delAmt);
+        }
 
         if (deleted.table && deleted.table !== '-' && state.tableOrders[deleted.table] && state.tableOrders[deleted.table].orderId === deleted.id) {
           delete state.tableOrders[deleted.table];
@@ -2325,7 +2301,7 @@
 
         state.billDeletionLogs.unshift({
           orderId: deleted.id,
-          amount: deleted.amount || 0,
+          amount: delAmt,
           requestedBy: `${state.authSession.userName} (${state.authSession.role})`,
           approvedBy: 'Admin',
           reason,
@@ -2450,39 +2426,88 @@
       showToast(`Removed ${removed.name}`);
     }
 
+    function addInventoryItem() {
+      const name = document.getElementById('new-inv-name').value.trim();
+      const unit = document.getElementById('new-inv-unit').value.trim() || 'kg';
+      const stock = Number(document.getElementById('new-inv-stock').value) || 0;
+      const reorder = Number(document.getElementById('new-inv-reorder').value) || 5;
+      if (!name) {
+        showToast('Enter stock item name');
+        return;
+      }
+      state.inventory.push({
+        id: 'INV-' + Date.now().toString().slice(-4),
+        name,
+        unit,
+        stock,
+        reorder
+      });
+      saveState(true);
+      renderAll();
+      showToast(`Added ${name} to inventory`);
+    }
+
+    function deleteInventoryItem(id) {
+      const idx = state.inventory.findIndex(i => i.id === id);
+      if (idx < 0) return;
+      const removed = state.inventory[idx];
+      state.inventory.splice(idx, 1);
+      saveState(true);
+      renderAll();
+      showToast(`Deleted ${removed.name}`);
+    }
+
     function renderInventoryView() {
       return `
         <div class="card-surface p-4 space-y-4">
-          <h2 class="text-base font-bold text-white">Inventory / Stock</h2>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">Inventory / Stock</h2>
+              <p class="text-xs text-slate-400">Add new stock items, adjust quantity, or delete items.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <input id="new-inv-name" type="text" placeholder="Item Name (e.g. Chicken)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="new-inv-unit" type="text" placeholder="Unit (kg / L / pcs)" class="w-24 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="new-inv-stock" type="number" placeholder="Qty" class="w-20 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="new-inv-reorder" type="number" placeholder="Min Alert" class="w-20 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <button onclick="addInventoryItem()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">+ Add Stock</button>
+            </div>
+          </div>
+
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead>
-                <tr class="border-b border-slate-800 text-slate-400">
-                  <th class="py-2 pr-3">Item</th>
-                  <th class="py-2 px-3">Unit</th>
-                  <th class="py-2 px-3">Current Stock</th>
-                  <th class="py-2 px-3">Status</th>
-                  <th class="py-2 pl-3 text-right">Adjust</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-800/70">
-                ${state.inventory.map(inv => {
-                  const low = inv.stock <= inv.reorder;
-                  return `
-                    <tr>
-                      <td class="py-2.5 pr-3 font-bold text-white">${inv.name}</td>
-                      <td class="py-2.5 px-3 text-slate-400">${inv.unit}</td>
-                      <td class="py-2.5 px-3 font-bold ${low ? 'text-rose-400' : 'text-emerald-400'}">${inv.stock}</td>
-                      <td class="py-2.5 px-3">${low ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">Low Stock</span>' : '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Healthy</span>'}</td>
-                      <td class="py-2.5 pl-3 text-right space-x-1">
-                        <button onclick="adjustStock('${inv.id}', -1)" class="px-2.5 py-1 rounded bg-slate-800 text-white font-bold">-1</button>
-                        <button onclick="adjustStock('${inv.id}', 5)" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold">+5</button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
+            ${state.inventory.length === 0 ? `
+              <div class="py-8 text-center text-xs text-slate-400">No inventory items added yet. Use <strong>+ Add Stock</strong> above to add items.</div>
+            ` : `
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400">
+                    <th class="py-2 pr-3">Item</th>
+                    <th class="py-2 px-3">Unit</th>
+                    <th class="py-2 px-3">Current Stock</th>
+                    <th class="py-2 px-3">Status</th>
+                    <th class="py-2 pl-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70">
+                  ${state.inventory.map(inv => {
+                    const low = inv.stock <= (inv.reorder || 0);
+                    return `
+                      <tr>
+                        <td class="py-2.5 pr-3 font-bold text-white">${inv.name}</td>
+                        <td class="py-2.5 px-3 text-slate-400">${inv.unit}</td>
+                        <td class="py-2.5 px-3 font-bold ${low ? 'text-rose-400' : 'text-emerald-400'}">${inv.stock}</td>
+                        <td class="py-2.5 px-3">${low ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">Low Stock</span>' : '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Healthy</span>'}</td>
+                        <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1">
+                          <button onclick="adjustStock('${inv.id}', -1)" class="px-2.5 py-1 rounded bg-slate-800 text-white font-bold">-1</button>
+                          <button onclick="adjustStock('${inv.id}', 5)" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold">+5</button>
+                          <button onclick="deleteInventoryItem('${inv.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold">Delete</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            `}
           </div>
         </div>
       `;
@@ -2509,7 +2534,7 @@
             </div>
           </div>
           <div class="divide-y divide-slate-800 text-xs">
-            ${state.purchases.map(p => `
+            ${state.purchases.length === 0 ? `<div class="py-6 text-center text-slate-400">No purchase entries yet.</div>` : state.purchases.map(p => `
               <div class="py-2.5 flex items-center justify-between">
                 <div>
                   <div class="font-bold text-white">${p.vendor}</div>
@@ -2556,7 +2581,7 @@
             </div>
           </div>
           <div class="divide-y divide-slate-800 text-xs">
-            ${state.expenses.map(e => `
+            ${state.expenses.length === 0 ? `<div class="py-6 text-center text-slate-400">No expenses logged yet.</div>` : state.expenses.map(e => `
               <div class="py-2.5 flex items-center justify-between">
                 <div>
                   <div class="font-bold text-white">${e.category}</div>
@@ -2598,21 +2623,25 @@
       return `
         <div class="card-surface p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-white">Sales &amp; Profit Reports</h2>
+            <h2 class="text-base font-bold text-white">Sales, Payment &amp; Profit Reports</h2>
             <button onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">Print / Save PDF</button>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
             <div class="card-elevated p-3.5">
               <div class="text-slate-400">Gross Sales</div>
               <div class="text-xl font-extrabold text-emerald-400 mt-1">${formatINR(m.totalSales)}</div>
             </div>
             <div class="card-elevated p-3.5">
-              <div class="text-slate-400">Purchases</div>
-              <div class="text-xl font-extrabold text-amber-300 mt-1">${formatINR(totalPur)}</div>
+              <div class="text-slate-400">Total Cash</div>
+              <div class="text-xl font-extrabold text-sky-300 mt-1">${formatINR(m.cashTotal)}</div>
             </div>
             <div class="card-elevated p-3.5">
-              <div class="text-slate-400">Expenses</div>
-              <div class="text-xl font-extrabold text-rose-400 mt-1">${formatINR(totalExp)}</div>
+              <div class="text-slate-400">Total Online (UPI/Card)</div>
+              <div class="text-xl font-extrabold text-amber-300 mt-1">${formatINR(m.onlineTotal)}</div>
+            </div>
+            <div class="card-elevated p-3.5">
+              <div class="text-slate-400">Purchases + Expenses</div>
+              <div class="text-xl font-extrabold text-rose-400 mt-1">${formatINR(totalPur + totalExp)}</div>
             </div>
             <div class="card-elevated p-3.5">
               <div class="text-slate-400">Net Profit</div>
@@ -2627,17 +2656,21 @@
       return `
         <div class="card-surface p-4 space-y-3">
           <h2 class="text-base font-bold text-white">Customers</h2>
-          <div class="divide-y divide-slate-800 text-xs">
-            ${state.customers.map(c => `
-              <div class="py-2.5 flex items-center justify-between">
-                <div>
-                  <div class="font-bold text-white">${c.name}</div>
-                  <div class="text-slate-400">${c.phone} • ${c.visits} visits</div>
+          ${state.customers.length === 0 ? `
+            <div class="py-6 text-center text-xs text-slate-400">No customer records yet.</div>
+          ` : `
+            <div class="divide-y divide-slate-800 text-xs">
+              ${state.customers.map(c => `
+                <div class="py-2.5 flex items-center justify-between">
+                  <div>
+                    <div class="font-bold text-white">${c.name}</div>
+                    <div class="text-slate-400">${c.phone} • ${c.visits} visits</div>
+                  </div>
+                  <div class="font-extrabold text-amber-300">${formatINR(c.spend)}</div>
                 </div>
-                <div class="font-extrabold text-amber-300">${formatINR(c.spend)}</div>
-              </div>
-            `).join('')}
-          </div>
+              `).join('')}
+            </div>
+          `}
         </div>
       `;
     }
@@ -2650,7 +2683,7 @@
             <div>
               <h2 class="text-base font-bold text-white">Staff &amp; Access</h2>
               <p class="text-xs text-slate-400">
-                ${admin ? 'Admin Mode: Add staff, toggle access permissions, or remove staff.' : 'Staff Mode: Switch to Admin Login to add/remove staff or change access.'}
+                ${admin ? 'Admin Mode: Add new staff or delete existing staff.' : 'Staff Mode: Switch to Admin Login to add or delete staff.'}
               </p>
             </div>
             <div class="flex items-center gap-2">
@@ -2669,51 +2702,55 @@
           ${admin ? `
             <div class="card-elevated p-3 flex flex-wrap gap-2 items-center">
               <input id="new-staff-name" type="text" placeholder="Staff Full Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-              <input id="new-staff-role" type="text" placeholder="Role (e.g. Cashier & POS)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="new-staff-role" type="text" placeholder="Role (e.g. Waiter / Chef)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
               <input id="new-staff-shift" type="text" placeholder="Shift (e.g. 11 AM - 10 PM)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
               <input id="new-staff-salary" type="number" placeholder="Monthly Salary ₹" class="w-32 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
               <button onclick="addStaffMember()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">+ Add Staff</button>
             </div>
           ` : ''}
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            ${state.staff.map(s => `
-              <div class="card-elevated p-3.5 space-y-2 ${s.active ? '' : 'opacity-60'}">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold text-white text-sm truncate">${s.name}</span>
-                  <span class="px-2 py-0.5 rounded font-bold text-[10px] ${s.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
-                    ${s.active ? 'Access Active' : 'Revoked'}
-                  </span>
-                </div>
-                <div class="text-amber-400 font-semibold">${s.role}</div>
-                <div class="text-slate-400">Shift: ${s.shift} • Salary: <strong class="text-emerald-300">${formatINR(s.monthlySalary || 12000)}</strong></div>
-                <div class="flex flex-wrap gap-1 pt-1 text-[10px]">
-                  <button
-                    ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canPos')"` : 'disabled'}
-                    class="px-2 py-0.5 rounded border ${s.canPos ? 'bg-sky-500/20 border-sky-400/40 text-sky-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
-                  >POS</button>
-                  <button
-                    ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canKot')"` : 'disabled'}
-                    class="px-2 py-0.5 rounded border ${s.canKot ? 'bg-amber-500/20 border-amber-400/40 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
-                  >KOT</button>
-                  <button
-                    ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canInventory')"` : 'disabled'}
-                    class="px-2 py-0.5 rounded border ${s.canInventory ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
-                  >Stock</button>
-                </div>
-                ${admin ? `
-                  <div class="flex items-center justify-between pt-2 border-t border-slate-800">
-                    <button onclick="toggleStaffActiveStatus('${s.id}')" class="text-[11px] font-bold text-amber-300 hover:underline">
-                      ${s.active ? 'Revoke Access' : 'Grant Access'}
-                    </button>
-                    <button onclick="removeStaffMember('${s.id}')" class="text-[11px] font-bold text-rose-400 hover:underline">
-                      Remove
-                    </button>
+          ${state.staff.length === 0 ? `
+            <div class="py-8 text-center text-xs text-slate-400">No staff added yet. Use <strong>+ Add Staff</strong> above to add your team.</div>
+          ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              ${state.staff.map(s => `
+                <div class="card-elevated p-3.5 space-y-2 ${s.active ? '' : 'opacity-60'}">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-white text-sm truncate">${s.name}</span>
+                    <span class="px-2 py-0.5 rounded font-bold text-[10px] ${s.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                      ${s.active ? 'Active' : 'Revoked'}
+                    </span>
                   </div>
-                ` : ''}
-              </div>
-            `).join('')}
-          </div>
+                  <div class="text-amber-400 font-semibold">${s.role}</div>
+                  <div class="text-slate-400">Shift: ${s.shift} • Salary: <strong class="text-emerald-300">${formatINR(s.monthlySalary || 0)}</strong></div>
+                  <div class="flex flex-wrap gap-1 pt-1 text-[10px]">
+                    <button
+                      ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canPos')"` : 'disabled'}
+                      class="px-2 py-0.5 rounded border ${s.canPos ? 'bg-sky-500/20 border-sky-400/40 text-sky-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
+                    >POS</button>
+                    <button
+                      ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canKot')"` : 'disabled'}
+                      class="px-2 py-0.5 rounded border ${s.canKot ? 'bg-amber-500/20 border-amber-400/40 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
+                    >KOT</button>
+                    <button
+                      ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canInventory')"` : 'disabled'}
+                      class="px-2 py-0.5 rounded border ${s.canInventory ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
+                    >Stock</button>
+                  </div>
+                  ${admin ? `
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+                      <button onclick="toggleStaffActiveStatus('${s.id}')" class="text-[11px] font-bold text-amber-300 hover:underline">
+                        ${s.active ? 'Revoke' : 'Grant'}
+                      </button>
+                      <button onclick="removeStaffMember('${s.id}')" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[11px] font-bold hover:bg-rose-500/35">
+                        Delete
+                      </button>
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+          `}
         </div>
       `;
     }
@@ -2726,13 +2763,13 @@
       const name = document.getElementById('new-staff-name').value.trim();
       const role = document.getElementById('new-staff-role').value.trim() || 'Counter Staff';
       const shift = document.getElementById('new-staff-shift').value.trim() || '11 AM - 10 PM';
-      const salary = Number(document.getElementById('new-staff-salary').value) || 12000;
+      const salary = Number(document.getElementById('new-staff-salary').value) || 0;
       if (!name) {
         showToast('Enter staff name');
         return;
       }
       state.staff.push({
-        id: 'STF-' + (state.staff.length + 1).toString().padStart(2, '0'),
+        id: 'STF-' + Date.now().toString().slice(-4),
         name,
         role,
         pin: '5555',
@@ -2781,111 +2818,138 @@
       state.staff.splice(idx, 1);
       saveState(true);
       renderAll();
-      showToast(`Removed ${removed.name}`);
+      showToast(`Deleted ${removed.name}`);
     }
 
-    function setStaffAttendanceStatus(staffId, status) {
-      const dateKey = state.selectedDate || '2026-11-17';
-      if (!state.attendanceLogs[dateKey]) {
-        state.attendanceLogs[dateKey] = {};
+    function addAttendanceEntry() {
+      const selName = document.getElementById('att-staff-select') ? document.getElementById('att-staff-select').value : '';
+      const customName = document.getElementById('att-custom-name') ? document.getElementById('att-custom-name').value.trim() : '';
+      const staffName = customName || selName;
+      const status = document.getElementById('att-status-select').value || 'Present';
+      const dateVal = state.selectedDate || '2026-11-17';
+
+      if (!staffName) {
+        showToast('Enter or select a staff name');
+        return;
       }
-      const prevStatus = state.attendanceLogs[dateKey][staffId];
-      const member = state.staff.find(s => s.id === staffId);
-      if (!member) return;
 
-      if (prevStatus === 'Present') member.presentDays = Math.max(0, (member.presentDays || 0) - 1);
-      else if (prevStatus === 'Half Day') member.halfDays = Math.max(0, (member.halfDays || 0) - 1);
-      else if (prevStatus === 'Absent') member.absentDays = Math.max(0, (member.absentDays || 0) - 1);
+      state.attendanceRecords.unshift({
+        id: 'ATT-' + Date.now().toString().slice(-4),
+        date: dateVal,
+        staffName,
+        status,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
 
-      state.attendanceLogs[dateKey][staffId] = status;
-      if (status === 'Present') member.presentDays = (member.presentDays || 0) + 1;
-      else if (status === 'Half Day') member.halfDays = (member.halfDays || 0) + 1;
-      else if (status === 'Absent') member.absentDays = (member.absentDays || 0) + 1;
+      const member = state.staff.find(s => s.name === staffName);
+      if (member) {
+        if (status === 'Present') member.presentDays = (member.presentDays || 0) + 1;
+        else if (status === 'Half Day') member.halfDays = (member.halfDays || 0) + 1;
+        else if (status === 'Absent') member.absentDays = (member.absentDays || 0) + 1;
+      }
 
       saveState(true);
       renderAll();
-      showToast(`${member.name}: ${status} (${dateKey})`);
+      showToast(`Attendance added: ${staffName} (${status})`);
     }
 
-    function markAllStaffPresentForDate() {
-      const dateKey = state.selectedDate || '2026-11-17';
-      state.staff.forEach(s => {
-        if (!s.active) return;
-        const prevStatus = (state.attendanceLogs[dateKey] && state.attendanceLogs[dateKey][s.id]) || '';
-        if (prevStatus !== 'Present') {
-          if (prevStatus === 'Half Day') s.halfDays = Math.max(0, (s.halfDays || 0) - 1);
-          else if (prevStatus === 'Absent') s.absentDays = Math.max(0, (s.absentDays || 0) - 1);
-          if (!state.attendanceLogs[dateKey]) state.attendanceLogs[dateKey] = {};
-          state.attendanceLogs[dateKey][s.id] = 'Present';
-          s.presentDays = (s.presentDays || 0) + 1;
-        }
-      });
+    function deleteAttendanceEntry(attId) {
+      const idx = state.attendanceRecords.findIndex(r => r.id === attId);
+      if (idx < 0) return;
+      const rec = state.attendanceRecords[idx];
+      state.attendanceRecords.splice(idx, 1);
+
+      const member = state.staff.find(s => s.name === rec.staffName);
+      if (member) {
+        if (rec.status === 'Present') member.presentDays = Math.max(0, (member.presentDays || 0) - 1);
+        else if (rec.status === 'Half Day') member.halfDays = Math.max(0, (member.halfDays || 0) - 1);
+        else if (rec.status === 'Absent') member.absentDays = Math.max(0, (member.absentDays || 0) - 1);
+      }
+
       saveState(true);
       renderAll();
-      showToast(`All active staff marked Present for ${dateKey}`);
+      showToast(`Deleted attendance entry for ${rec.staffName}`);
     }
 
     function renderAttendanceView() {
       const dateKey = state.selectedDate || '2026-11-17';
-      const dayMap = state.attendanceLogs[dateKey] || {};
-      const presentCount = state.staff.filter(s => dayMap[s.id] === 'Present').length;
-      const halfCount = state.staff.filter(s => dayMap[s.id] === 'Half Day').length;
-      const absentCount = state.staff.filter(s => dayMap[s.id] === 'Absent').length;
+      const dayRecords = state.attendanceRecords.filter(r => r.date === dateKey);
+      const presentCount = dayRecords.filter(r => r.status === 'Present').length;
+      const halfCount = dayRecords.filter(r => r.status === 'Half Day').length;
+      const absentCount = dayRecords.filter(r => r.status === 'Absent').length;
 
       return `
         <div class="card-surface p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-base font-bold text-white">Staff Attendance (${dateKey})</h2>
-              <p class="text-xs text-slate-400">Mark daily attendance and view cumulative Present / Half Day / Absent counts.</p>
+              <p class="text-xs text-slate-400">Add new attendance entries or delete records anytime.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs">
               <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Present: ${presentCount}</span>
               <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold">Half Day: ${halfCount}</span>
               <span class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Absent: ${absentCount}</span>
-              <button onclick="markAllStaffPresentForDate()" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">
-                Mark All Present
-              </button>
             </div>
           </div>
 
+          <div class="card-elevated p-3 flex flex-wrap gap-2 items-center text-xs">
+            ${state.staff.length > 0 ? `
+              <select id="att-staff-select" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white">
+                <option value="">-- Select Staff --</option>
+                ${state.staff.map(s => `<option value="${s.name}">${s.name}</option>`).join('')}
+              </select>
+            ` : ''}
+            <input id="att-custom-name" type="text" placeholder="Or type Staff Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+            <select id="att-status-select" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white font-semibold">
+              <option value="Present">Present</option>
+              <option value="Half Day">Half Day</option>
+              <option value="Absent">Absent</option>
+            </select>
+            <button onclick="addAttendanceEntry()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">
+              + Add Attendance
+            </button>
+          </div>
+
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead>
-                <tr class="border-b border-slate-800 text-slate-400">
-                  <th class="py-2 pr-3">Staff</th>
-                  <th class="py-2 px-3">Role</th>
-                  <th class="py-2 px-3">Today Status</th>
-                  <th class="py-2 px-3">P / HD / A</th>
-                  <th class="py-2 pl-3 text-right">Mark Attendance</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-800/70">
-                ${state.staff.map(s => {
-                  const st = dayMap[s.id] || 'Unmarked';
-                  const badgeCls = st === 'Present'
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                    : st === 'Half Day'
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
-                      : st === 'Absent'
-                        ? 'bg-rose-500/20 text-rose-300 border-rose-400/40'
-                        : 'bg-slate-800 text-slate-400 border-slate-700';
-                  return `
-                    <tr>
-                      <td class="py-2.5 pr-3 font-bold text-white">${s.name}</td>
-                      <td class="py-2.5 px-3 text-slate-300">${s.role}</td>
-                      <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeCls}">${st}</span></td>
-                      <td class="py-2.5 px-3 text-slate-300 font-semibold">${s.presentDays || 0}P / ${s.halfDays || 0}HD / ${s.absentDays || 0}A</td>
-                      <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1">
-                        <button onclick="setStaffAttendanceStatus('${s.id}', 'Present')" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 font-bold">Present</button>
-                        <button onclick="setStaffAttendanceStatus('${s.id}', 'Half Day')" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 font-bold">Half Day</button>
-                        <button onclick="setStaffAttendanceStatus('${s.id}', 'Absent')" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold">Absent</button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
+            ${state.attendanceRecords.length === 0 ? `
+              <div class="py-8 text-center text-xs text-slate-400">No attendance entries yet. Use <strong>+ Add Attendance</strong> above to add.</div>
+            ` : `
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400">
+                    <th class="py-2 pr-3">ID</th>
+                    <th class="py-2 px-3">Date</th>
+                    <th class="py-2 px-3">Staff</th>
+                    <th class="py-2 px-3">Status</th>
+                    <th class="py-2 px-3">Time</th>
+                    <th class="py-2 pl-3 text-right">Delete</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70">
+                  ${state.attendanceRecords.map(rec => {
+                    const badgeCls = rec.status === 'Present'
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                      : rec.status === 'Half Day'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-400/40'
+                        : 'bg-rose-500/20 text-rose-300 border-rose-400/40';
+                    return `
+                      <tr>
+                        <td class="py-2.5 pr-3 font-bold text-slate-300">${rec.id}</td>
+                        <td class="py-2.5 px-3 text-slate-400">${rec.date}</td>
+                        <td class="py-2.5 px-3 font-bold text-white">${rec.staffName}</td>
+                        <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeCls}">${rec.status}</span></td>
+                        <td class="py-2.5 px-3 text-slate-400">${rec.time}</td>
+                        <td class="py-2.5 pl-3 text-right">
+                          <button onclick="deleteAttendanceEntry('${rec.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold">
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            `}
           </div>
         </div>
       `;
@@ -2900,20 +2964,26 @@
     }
 
     function addStaffAdvanceRecord() {
-      const staffId = document.getElementById('adv-staff-select').value;
+      const selEl = document.getElementById('adv-staff-select');
+      const customEl = document.getElementById('adv-custom-name');
+      const staffName = (customEl && customEl.value.trim()) || (selEl && selEl.value) || '';
       const amount = Number(document.getElementById('adv-amount-input').value);
       const note = document.getElementById('adv-note-input').value.trim() || 'Staff Advance';
-      const member = state.staff.find(s => s.id === staffId);
-      if (!member || !amount || amount <= 0) {
-        showToast('Select staff and enter valid advance amount');
+
+      if (!staffName || !amount || amount <= 0) {
+        showToast('Enter staff name and valid advance amount');
         return;
       }
 
-      member.advanceTaken = (Number(member.advanceTaken) || 0) + amount;
+      const member = state.staff.find(s => s.name === staffName || s.id === staffName);
+      if (member) {
+        member.advanceTaken = (Number(member.advanceTaken) || 0) + amount;
+      }
+
       state.advanceHistory.unshift({
         id: 'ADV-' + (100 + state.advanceHistory.length + 1),
-        staffId: member.id,
-        staffName: member.name,
+        staffId: member ? member.id : 'CUSTOM',
+        staffName: member ? member.name : staffName,
         amount,
         note,
         date: state.selectedDate || '2026-11-17'
@@ -2921,7 +2991,23 @@
 
       saveState(true);
       renderAll();
-      showToast(`Added ${formatINR(amount)} advance for ${member.name}`);
+      showToast(`Added ${formatINR(amount)} advance for ${member ? member.name : staffName}`);
+    }
+
+    function deleteAdvanceRecord(advId) {
+      const idx = state.advanceHistory.findIndex(a => a.id === advId);
+      if (idx < 0) return;
+      const rec = state.advanceHistory[idx];
+      state.advanceHistory.splice(idx, 1);
+
+      const member = state.staff.find(s => s.name === rec.staffName || s.id === rec.staffId);
+      if (member) {
+        member.advanceTaken = Math.max(0, (Number(member.advanceTaken) || 0) - (Number(rec.amount) || 0));
+      }
+
+      saveState(true);
+      renderAll();
+      showToast(`Deleted advance ${rec.id}`);
     }
 
     function updateStaffBaseSalary(staffId) {
@@ -2933,7 +3019,7 @@
       const member = state.staff.find(s => s.id === staffId);
       if (!inp || !member) return;
       const val = Number(inp.value);
-      if (!val || val <= 0) {
+      if (!val || val < 0) {
         showToast('Enter valid monthly salary');
         return;
       }
@@ -2959,7 +3045,7 @@
     function renderSalaryView() {
       const admin = isAdminRole();
       const totalBase = state.staff.reduce((s, x) => s + (Number(x.monthlySalary) || 0), 0);
-      const totalAdvance = state.staff.reduce((s, x) => s + (Number(x.advanceTaken) || 0), 0);
+      const totalAdvance = state.advanceHistory.reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const totalNetPayable = state.staff.reduce((s, x) => s + computeNetSalaryForStaff(x), 0);
 
       return `
@@ -2986,9 +3072,13 @@
                 <p class="text-xs text-slate-400">Give advance, adjust base salary, and calculate net payable salary.</p>
               </div>
               <div class="flex flex-wrap gap-2 items-center">
-                <select id="adv-staff-select" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">
-                  ${state.staff.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
-                </select>
+                ${state.staff.length > 0 ? `
+                  <select id="adv-staff-select" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">
+                    <option value="">-- Select Staff --</option>
+                    ${state.staff.map(s => `<option value="${s.name}">${s.name}</option>`).join('')}
+                  </select>
+                ` : ''}
+                <input id="adv-custom-name" type="text" placeholder="Or type Staff Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                 <input id="adv-amount-input" type="number" placeholder="Advance ₹" class="w-28 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                 <input id="adv-note-input" type="text" placeholder="Note (optional)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
                 <button onclick="addStaffAdvanceRecord()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
@@ -2997,57 +3087,59 @@
               </div>
             </div>
 
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
-                <thead>
-                  <tr class="border-b border-slate-800 text-slate-400">
-                    <th class="py-2 pr-3">Staff</th>
-                    <th class="py-2 px-3">Base Salary (₹)</th>
-                    <th class="py-2 px-3">Advance</th>
-                    <th class="py-2 px-3">Net Payable</th>
-                    <th class="py-2 px-3">Status</th>
-                    <th class="py-2 pl-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/70">
-                  ${state.staff.map(s => {
-                    const netPay = computeNetSalaryForStaff(s);
-                    return `
-                      <tr>
-                        <td class="py-2.5 pr-3">
-                          <div class="font-bold text-white">${s.name}</div>
-                          <div class="text-[11px] text-slate-400">${s.role}</div>
-                        </td>
-                        <td class="py-2.5 px-3">
-                          <input
-                            id="sal-base-${s.id}"
-                            type="number"
-                            ${admin ? '' : 'disabled'}
-                            value="${s.monthlySalary || 12000}"
-                            class="w-24 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white font-bold disabled:opacity-60"
-                          />
-                        </td>
-                        <td class="py-2.5 px-3 font-bold text-rose-300">-${formatINR(s.advanceTaken || 0)}</td>
-                        <td class="py-2.5 px-3 font-extrabold text-emerald-400">${formatINR(netPay)}</td>
-                        <td class="py-2.5 px-3">
-                          <span class="px-2 py-0.5 rounded text-[11px] font-bold ${s.salaryPaid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
-                            ${s.salaryPaid ? 'Paid' : 'Pending'}
-                          </span>
-                        </td>
-                        <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1">
-                          ${admin ? `
-                            <button onclick="updateStaffBaseSalary('${s.id}')" class="px-2.5 py-1 rounded bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 font-bold">Save Salary</button>
-                            <button onclick="toggleStaffSalaryPaid('${s.id}')" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold">
-                              ${s.salaryPaid ? 'Unmark Paid' : 'Mark Paid'}
-                            </button>
-                          ` : '<span class="text-slate-500">Admin only</span>'}
-                        </td>
-                      </tr>
-                    `;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
+            ${state.staff.length > 0 ? `
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-slate-400">
+                      <th class="py-2 pr-3">Staff</th>
+                      <th class="py-2 px-3">Base Salary (₹)</th>
+                      <th class="py-2 px-3">Advance</th>
+                      <th class="py-2 px-3">Net Payable</th>
+                      <th class="py-2 px-3">Status</th>
+                      <th class="py-2 pl-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${state.staff.map(s => {
+                      const netPay = computeNetSalaryForStaff(s);
+                      return `
+                        <tr>
+                          <td class="py-2.5 pr-3">
+                            <div class="font-bold text-white">${s.name}</div>
+                            <div class="text-[11px] text-slate-400">${s.role}</div>
+                          </td>
+                          <td class="py-2.5 px-3">
+                            <input
+                              id="sal-base-${s.id}"
+                              type="number"
+                              ${admin ? '' : 'disabled'}
+                              value="${s.monthlySalary || 0}"
+                              class="w-24 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white font-bold disabled:opacity-60"
+                            />
+                          </td>
+                          <td class="py-2.5 px-3 font-bold text-rose-300">-${formatINR(s.advanceTaken || 0)}</td>
+                          <td class="py-2.5 px-3 font-extrabold text-emerald-400">${formatINR(netPay)}</td>
+                          <td class="py-2.5 px-3">
+                            <span class="px-2 py-0.5 rounded text-[11px] font-bold ${s.salaryPaid ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">
+                              ${s.salaryPaid ? 'Paid' : 'Pending'}
+                            </span>
+                          </td>
+                          <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1">
+                            ${admin ? `
+                              <button onclick="updateStaffBaseSalary('${s.id}')" class="px-2.5 py-1 rounded bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 font-bold">Save Salary</button>
+                              <button onclick="toggleStaffSalaryPaid('${s.id}')" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold">
+                                ${s.salaryPaid ? 'Unmark Paid' : 'Mark Paid'}
+                              </button>
+                            ` : '<span class="text-slate-500">Admin only</span>'}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : ''}
           </div>
 
           ${state.advanceHistory.length > 0 ? `
@@ -3061,7 +3153,8 @@
                       <th class="py-1.5 px-3">Staff</th>
                       <th class="py-1.5 px-3">Note</th>
                       <th class="py-1.5 px-3">Date</th>
-                      <th class="py-1.5 pl-3 text-right">Amount</th>
+                      <th class="py-1.5 px-3">Amount</th>
+                      <th class="py-1.5 pl-3 text-right">Delete</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-800/70">
@@ -3071,7 +3164,10 @@
                         <td class="py-2 px-3 text-white font-semibold">${a.staffName}</td>
                         <td class="py-2 px-3 text-slate-300">${a.note}</td>
                         <td class="py-2 px-3 text-slate-400">${a.date}</td>
-                        <td class="py-2 pl-3 text-right font-bold text-rose-300">${formatINR(a.amount)}</td>
+                        <td class="py-2 px-3 font-bold text-rose-300">${formatINR(a.amount)}</td>
+                        <td class="py-2 pl-3 text-right">
+                          <button onclick="deleteAdvanceRecord('${a.id}')" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold">Delete</button>
+                        </td>
                       </tr>
                     `).join('')}
                   </tbody>
@@ -3159,9 +3255,14 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
-            <button onclick="openSyncModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-300 text-xs font-bold">
-              2 PC + 1 Android Sync Settings
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openSyncModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-300 text-xs font-bold">
+                2 PC + 1 Android Sync Settings
+              </button>
+              <button onclick="resetTodaySalesAndState()" class="px-4 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-200 text-xs font-bold">
+                Reset Today Sales to ₹0
+              </button>
+            </div>
             <button onclick="saveGeneralSettings()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
               Save Settings
             </button>
@@ -3616,7 +3717,7 @@
           quickStartOrder('Dine In');
         } else if (e.key === 'F8') {
           e.preventDefault();
-          openPrintBillForOrder(state.orders[0]);
+          if (state.orders[0]) openPrintBillForOrder(state.orders[0]);
         } else if (e.key === 'Escape') {
           closePrintModal();
           closeSyncModal();
