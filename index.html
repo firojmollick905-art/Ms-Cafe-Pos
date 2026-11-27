@@ -556,7 +556,7 @@
           <label class="text-slate-400 block mb-1">Role</label>
           <select id="auth-role-select" onchange="onAuthRoleChange()" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold">
             <option value="Admin">Admin (Owner — Full Access &amp; Direct Bill Delete)</option>
-            <option value="Staff">Staff (Counter / Floor — Orders, KOT, Billing)</option>
+            <option value="Staff">Staff (Counter / Floor — Allowed Modules Only)</option>
           </select>
         </div>
 
@@ -718,7 +718,7 @@
 
   <script>
     const STORAGE_KEY = 'MS_CAFE_POS_V1_STATE';
-    const STATE_VERSION = 4;
+    const STATE_VERSION = 5;
     const SYNC_CHANNEL_NAME = 'MS_CAFE_POS_SYNC_CHANNEL';
 
     let isPosSessionUnlocked = false;
@@ -737,20 +737,20 @@
 
     const NAV_ITEMS = [
       { id: 'dashboard', label: 'Dashboard', icon: 'home' },
-      { id: 'pos', label: 'POS / New Order', icon: 'cart' },
-      { id: 'tables', label: 'Table Management', icon: 'table' },
-      { id: 'kot', label: 'KOT / Kitchen', icon: 'flame', badgeKey: 'kotCount' },
-      { id: 'orders', label: 'Orders', icon: 'bag' },
-      { id: 'menu', label: 'Menu & Price', icon: 'menu' },
-      { id: 'inventory', label: 'Inventory / Stock', icon: 'box' },
-      { id: 'purchase', label: 'Purchase', icon: 'purchase' },
-      { id: 'expense', label: 'Expense', icon: 'wallet' },
-      { id: 'reports', label: 'Reports', icon: 'chart' },
-      { id: 'customers', label: 'Customers', icon: 'users' },
-      { id: 'staff', label: 'Staff & Access', icon: 'shield' },
-      { id: 'attendance', label: 'Staff Attendance', icon: 'calendar' },
-      { id: 'salary', label: 'Staff Advance + Salary', icon: 'salary' },
-      { id: 'settings', label: 'Settings', icon: 'gear' }
+      { id: 'pos', label: 'POS / New Order', icon: 'cart', permKey: 'canPos' },
+      { id: 'tables', label: 'Table Management', icon: 'table', permKey: 'canPos' },
+      { id: 'kot', label: 'KOT / Kitchen', icon: 'flame', badgeKey: 'kotCount', permKey: 'canKot' },
+      { id: 'orders', label: 'Orders', icon: 'bag', permKey: 'canPos' },
+      { id: 'menu', label: 'Menu & Price', icon: 'menu', permKey: 'canPos' },
+      { id: 'inventory', label: 'Inventory / Stock', icon: 'box', permKey: 'canInventory' },
+      { id: 'purchase', label: 'Purchase', icon: 'purchase', permKey: 'canInventory' },
+      { id: 'expense', label: 'Expense', icon: 'wallet', permKey: 'canSalary' },
+      { id: 'reports', label: 'Reports', icon: 'chart', permKey: 'canReports' },
+      { id: 'customers', label: 'Customers', icon: 'users', permKey: 'canPos' },
+      { id: 'staff', label: 'Staff & Access', icon: 'shield', adminOnly: true },
+      { id: 'attendance', label: 'Staff Attendance', icon: 'calendar', permKey: 'canAttendance' },
+      { id: 'salary', label: 'Staff Advance + Salary', icon: 'salary', permKey: 'canSalary' },
+      { id: 'settings', label: 'Settings', icon: 'gear', adminOnly: true }
     ];
 
     function createInitialState() {
@@ -758,7 +758,7 @@
         version: STATE_VERSION,
         updatedAt: Date.now(),
         activeView: 'dashboard',
-        selectedDate: '2026-11-17',
+        selectedDate: '2026-11-28',
         branch: 'MS Cafe (Main Branch)',
         chartRange: 'Today',
         selectedCategory: 'All',
@@ -866,6 +866,43 @@
 
     const btSession = { device: null, characteristic: null, connected: false, deviceName: '' };
 
+    function normalizeStaffRecord(s) {
+      return {
+        ...s,
+        password: s.password || '',
+        active: s.active !== false,
+        canPos: s.canPos !== false,
+        canKot: s.canKot !== false,
+        canInventory: !!s.canInventory,
+        canAttendance: s.canAttendance !== false,
+        canSalary: !!s.canSalary,
+        canReports: !!s.canReports,
+        monthlySalary: Number(s.monthlySalary) || 0,
+        advanceTaken: Number(s.advanceTaken) || 0,
+        presentDays: Number(s.presentDays) || 0,
+        halfDays: Number(s.halfDays) || 0,
+        absentDays: Number(s.absentDays) || 0,
+        salaryPaid: !!s.salaryPaid
+      };
+    }
+
+    function getActiveStaffMember() {
+      if (!state.authSession || state.authSession.role !== 'Staff') return null;
+      return state.staff.find(s => s.name === state.authSession.userName) || null;
+    }
+
+    function canAccessView(viewId) {
+      if (!state.authSession || state.authSession.role === 'Admin') return true;
+      const navItem = NAV_ITEMS.find(n => n.id === viewId);
+      if (!navItem) return true;
+      if (navItem.adminOnly) return false;
+      if (!navItem.permKey) return true;
+      const member = getActiveStaffMember();
+      if (!member) return false;
+      if (member.active === false) return false;
+      return !!member[navItem.permKey];
+    }
+
     function resetTodaySalesAndState() {
       if (!isAdminRole()) {
         showToast('Admin access required to reset sales');
@@ -932,6 +969,10 @@
                 stationName: parsed.settings.stationName || 'PC-1 (Counter)'
               };
             }
+            if (parsed && Array.isArray(parsed.staff)) fresh.staff = parsed.staff.map(normalizeStaffRecord);
+            if (parsed && Array.isArray(parsed.attendanceRoster)) fresh.attendanceRoster = parsed.attendanceRoster;
+            if (parsed && parsed.attendanceLogs) fresh.attendanceLogs = parsed.attendanceLogs;
+            if (parsed && Array.isArray(parsed.advanceHistory)) fresh.advanceHistory = parsed.advanceHistory;
             localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
             return fresh;
           }
@@ -953,7 +994,7 @@
             attendanceLogs: (parsed.attendanceLogs && typeof parsed.attendanceLogs === 'object') ? parsed.attendanceLogs : base.attendanceLogs,
             advanceHistory: Array.isArray(parsed.advanceHistory) ? parsed.advanceHistory : base.advanceHistory,
             inventory: Array.isArray(parsed.inventory) ? parsed.inventory : base.inventory,
-            staff: Array.isArray(parsed.staff) ? parsed.staff : base.staff,
+            staff: Array.isArray(parsed.staff) ? parsed.staff.map(normalizeStaffRecord) : base.staff,
             tableOrders: { ...base.tableOrders, ...(parsed.tableOrders || {}) },
             metrics: { ...base.metrics, ...(parsed.metrics || {}) },
             hourlySalesToday: { ...base.hourlySalesToday, ...(parsed.hourlySalesToday || {}) },
@@ -1041,6 +1082,7 @@
           if (event.data && event.data.type === 'STATE_UPDATE' && event.data.payload) {
             if (event.data.payload.version === STATE_VERSION && event.data.payload.updatedAt > state.updatedAt) {
               state = { ...createInitialState(), ...event.data.payload };
+              if (Array.isArray(state.staff)) state.staff = state.staff.map(normalizeStaffRecord);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               renderAll();
             }
@@ -1052,6 +1094,7 @@
           const incoming = JSON.parse(e.newValue);
           if (incoming && incoming.version === STATE_VERSION && incoming.updatedAt > state.updatedAt) {
             state = { ...createInitialState(), ...incoming };
+            if (Array.isArray(state.staff)) state.staff = state.staff.map(normalizeStaffRecord);
             renderAll();
           }
         }
@@ -1090,6 +1133,7 @@
       const remote = await res.json();
       if (remote && remote.version === STATE_VERSION && remote.updatedAt && remote.updatedAt > state.updatedAt) {
         state = { ...createInitialState(), ...remote };
+        if (Array.isArray(state.staff)) state.staff = state.staff.map(normalizeStaffRecord);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderAll();
       }
@@ -1155,7 +1199,8 @@
     function renderSidebar() {
       const nav = document.getElementById('sidebar-nav');
       const metrics = getComputedMetrics();
-      nav.innerHTML = NAV_ITEMS.map(item => {
+      const visibleItems = NAV_ITEMS.filter(item => canAccessView(item.id));
+      nav.innerHTML = visibleItems.map(item => {
         const active = state.activeView === item.id;
         const badgeVal = item.badgeKey ? metrics[item.badgeKey] : 0;
         return `
@@ -1178,7 +1223,7 @@
       document.getElementById('page-title').textContent = currentNav ? currentNav.label : 'Dashboard';
       document.getElementById('brand-name-display').textContent = state.settings.cafeName || 'MS CAFE & RESTAURANT';
       document.getElementById('brand-since-display').textContent = `Since ${state.settings.sinceYear || '2024'}`;
-      document.getElementById('header-date-input').value = state.selectedDate || '2026-11-17';
+      document.getElementById('header-date-input').value = state.selectedDate || '2026-11-28';
       document.getElementById('header-branch-select').value = state.branch || 'MS Cafe (Main Branch)';
 
       const sess = state.authSession || { role: 'Admin', userName: 'Admin', title: 'Owner' };
@@ -1193,6 +1238,10 @@
     function navigateTo(viewId) {
       if (!isPosSessionUnlocked) {
         openAuthModal();
+        return;
+      }
+      if (!canAccessView(viewId)) {
+        showToast('Access Restricted — Admin permission required');
         return;
       }
       state.activeView = viewId;
@@ -1221,6 +1270,10 @@
     }
 
     function handleDashboardTableClick(tableId) {
+      if (!canAccessView('pos')) {
+        showToast('POS access not allowed for this staff account');
+        return;
+      }
       state.posOrderType = 'Dine In';
       loadTableOrderIntoPos(tableId);
       state.activeView = 'pos';
@@ -1277,6 +1330,10 @@
     }
 
     function quickStartOrder(orderType) {
+      if (!canAccessView('pos')) {
+        showToast('POS access not allowed for this staff account');
+        return;
+      }
       state.posOrderType = orderType;
       if (orderType === 'Dine In') {
         loadTableOrderIntoPos(state.posTableId || 'T1');
@@ -1639,6 +1696,10 @@
     }
 
     function openCategoryInPos(catId) {
+      if (!canAccessView('pos')) {
+        showToast('POS access not allowed');
+        return;
+      }
       state.selectedCategory = catId;
       state.activeView = 'pos';
       saveState(false);
@@ -2638,7 +2699,7 @@
       const totalPur = state.purchases.reduce((s, p) => s + (Number(p.amount) || 0), 0);
 
       const rows = [
-        ['MS CAFE & RESTAURANT - REPORT', state.selectedDate || '2026-11-17', state.branch || 'Main Branch'],
+        ['MS CAFE & RESTAURANT - REPORT', state.selectedDate || '2026-11-28', state.branch || 'Main Branch'],
         [],
         ['Metric', 'Value'],
         ['Gross Sales', m.totalSales],
@@ -2659,7 +2720,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `MS_CAFE_REPORT_${state.selectedDate || '2026-11-17'}.csv`;
+      a.download = `MS_CAFE_REPORT_${state.selectedDate || '2026-11-28'}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Excel report (.csv) downloaded');
@@ -2744,9 +2805,9 @@
         <div class="card-surface p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-bold text-white">Staff &amp; Access</h2>
+              <h2 class="text-base font-bold text-white">Staff Access Control, Passwords &amp; Removal</h2>
               <p class="text-xs text-slate-400">
-                ${admin ? 'Admin Mode: Add new staff or delete existing staff.' : 'Staff Mode: Switch to Admin Login to add or delete staff.'}
+                ${admin ? 'Admin Mode: Select exact access permissions, set individual staff passwords, or remove staff.' : 'Staff Mode: Only Admin can manage staff access, passwords, and removal.'}
               </p>
             </div>
             <div class="flex items-center gap-2">
@@ -2763,49 +2824,73 @@
           </div>
 
           ${admin ? `
-            <div class="card-elevated p-3 flex flex-wrap gap-2 items-center">
-              <input id="new-staff-name" type="text" placeholder="Staff Full Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-              <input id="new-staff-role" type="text" placeholder="Role (e.g. Waiter / Chef)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-              <input id="new-staff-shift" type="text" placeholder="Shift (e.g. 11 AM - 10 PM)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-              <input id="new-staff-salary" type="number" placeholder="Monthly Salary ₹" class="w-32 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-              <button onclick="addStaffMember()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">+ Add Staff</button>
+            <div class="card-elevated p-3 space-y-2.5 text-xs">
+              <div class="flex flex-wrap gap-2 items-center">
+                <input id="new-staff-name" type="text" placeholder="Staff Full Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                <input id="new-staff-role" type="text" placeholder="Role (e.g. Waiter / Chef)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                <input id="new-staff-pass" type="text" placeholder="Staff Password (optional)" class="w-40 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                <input id="new-staff-salary" type="number" placeholder="Monthly Salary ₹" class="w-32 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                <button onclick="addStaffMember()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">+ Add Staff</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-300">
+                <span class="text-slate-400 font-semibold">Default Access:</span>
+                <label class="inline-flex items-center gap-1"><input id="init-perm-pos" type="checkbox" checked class="accent-amber-400" /> POS</label>
+                <label class="inline-flex items-center gap-1"><input id="init-perm-kot" type="checkbox" checked class="accent-amber-400" /> KOT</label>
+                <label class="inline-flex items-center gap-1"><input id="init-perm-inv" type="checkbox" class="accent-amber-400" /> Stock</label>
+                <label class="inline-flex items-center gap-1"><input id="init-perm-att" type="checkbox" checked class="accent-amber-400" /> Attendance</label>
+                <label class="inline-flex items-center gap-1"><input id="init-perm-sal" type="checkbox" class="accent-amber-400" /> Advance/Salary</label>
+                <label class="inline-flex items-center gap-1"><input id="init-perm-rep" type="checkbox" class="accent-amber-400" /> Reports</label>
+              </div>
             </div>
           ` : ''}
 
           ${state.staff.length === 0 ? `
             <div class="py-8 text-center text-xs text-slate-400">No staff added yet. Use <strong>+ Add Staff</strong> above to add your team.</div>
           ` : `
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
               ${state.staff.map(s => `
-                <div class="card-elevated p-3.5 space-y-2 ${s.active ? '' : 'opacity-60'}">
+                <div class="card-elevated p-3.5 space-y-2.5 ${s.active ? '' : 'opacity-60'}">
                   <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-white text-sm truncate">${s.name}</span>
-                    <span class="px-2 py-0.5 rounded font-bold text-[10px] ${s.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
-                      ${s.active ? 'Active' : 'Revoked'}
+                    <div class="min-w-0">
+                      <div class="font-bold text-white text-sm truncate">${s.name}</div>
+                      <div class="text-amber-400 font-semibold text-[11px]">${s.role} • Salary: <span class="text-emerald-300">${formatINR(s.monthlySalary || 0)}</span></div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded font-bold text-[10px] shrink-0 ${s.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                      ${s.active ? 'Active' : 'Blocked'}
                     </span>
                   </div>
-                  <div class="text-amber-400 font-semibold">${s.role}</div>
-                  <div class="text-slate-400">Shift: ${s.shift} • Salary: <strong class="text-emerald-300">${formatINR(s.monthlySalary || 0)}</strong></div>
-                  <div class="flex flex-wrap gap-1 pt-1 text-[10px]">
-                    <button
-                      ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canPos')"` : 'disabled'}
-                      class="px-2 py-0.5 rounded border ${s.canPos ? 'bg-sky-500/20 border-sky-400/40 text-sky-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
-                    >POS</button>
-                    <button
-                      ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canKot')"` : 'disabled'}
-                      class="px-2 py-0.5 rounded border ${s.canKot ? 'bg-amber-500/20 border-amber-400/40 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
-                    >KOT</button>
-                    <button
-                      ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canInventory')"` : 'disabled'}
-                      class="px-2 py-0.5 rounded border ${s.canInventory ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
-                    >Stock</button>
+
+                  <div class="space-y-1">
+                    <div class="text-[10px] text-slate-400 font-semibold">Allowed Access (Tap to Toggle):</div>
+                    <div class="flex flex-wrap gap-1 text-[10px]">
+                      <button ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canPos')"` : 'disabled'} class="px-2 py-0.5 rounded border font-bold ${s.canPos ? 'bg-sky-500/20 border-sky-400/40 text-sky-300' : 'bg-slate-800 border-slate-700 text-slate-500'}">POS</button>
+                      <button ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canKot')"` : 'disabled'} class="px-2 py-0.5 rounded border font-bold ${s.canKot ? 'bg-amber-500/20 border-amber-400/40 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-500'}">KOT</button>
+                      <button ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canInventory')"` : 'disabled'} class="px-2 py-0.5 rounded border font-bold ${s.canInventory ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-500'}">Stock</button>
+                      <button ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canAttendance')"` : 'disabled'} class="px-2 py-0.5 rounded border font-bold ${s.canAttendance ? 'bg-purple-500/20 border-purple-400/40 text-purple-300' : 'bg-slate-800 border-slate-700 text-slate-500'}">Attendance</button>
+                      <button ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canSalary')"` : 'disabled'} class="px-2 py-0.5 rounded border font-bold ${s.canSalary ? 'bg-teal-500/20 border-teal-400/40 text-teal-300' : 'bg-slate-800 border-slate-700 text-slate-500'}">Advance/Salary</button>
+                      <button ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canReports')"` : 'disabled'} class="px-2 py-0.5 rounded border font-bold ${s.canReports ? 'bg-rose-500/20 border-rose-400/40 text-rose-300' : 'bg-slate-800 border-slate-700 text-slate-500'}">Reports</button>
+                    </div>
                   </div>
+
                   ${admin ? `
+                    <div class="pt-1 flex items-center gap-1.5">
+                      <input
+                        id="staff-pass-input-${s.id}"
+                        type="text"
+                        value="${s.password || ''}"
+                        placeholder="Staff login password"
+                        class="flex-1 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white"
+                      />
+                      <button onclick="updateStaffPassword('${s.id}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 font-bold text-[11px]">
+                        Set Pass
+                      </button>
+                    </div>
+
                     <div class="flex items-center justify-between pt-2 border-t border-slate-800">
                       <button onclick="toggleStaffActiveStatus('${s.id}')" class="text-[11px] font-bold text-amber-300 hover:underline">
-                        ${s.active ? 'Revoke' : 'Grant'}
+                        ${s.active ? 'Block Login' : 'Allow Login'}
                       </button>
-                      <button onclick="removeStaffMember('${s.id}')" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[11px] font-bold hover:bg-rose-500/35">
+                      <button onclick="removeStaffMember('${s.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-[11px] font-bold">
                         Delete
                       </button>
                     </div>
@@ -2825,37 +2910,53 @@
       }
       const name = document.getElementById('new-staff-name').value.trim();
       const role = document.getElementById('new-staff-role').value.trim() || 'Counter Staff';
-      const shift = document.getElementById('new-staff-shift').value.trim() || '11 AM - 10 PM';
+      const pass = document.getElementById('new-staff-pass').value.trim();
       const salary = Number(document.getElementById('new-staff-salary').value) || 0;
       if (!name) {
         showToast('Enter staff name');
         return;
       }
       const staffId = 'STF-' + Date.now().toString().slice(-4);
-      state.staff.push({
+      state.staff.push(normalizeStaffRecord({
         id: staffId,
         name,
         role,
-        pin: '5555',
-        shift,
+        password: pass,
         active: true,
-        canPos: true,
-        canKot: true,
-        canInventory: false,
-        canReports: false,
+        canPos: document.getElementById('init-perm-pos').checked,
+        canKot: document.getElementById('init-perm-kot').checked,
+        canInventory: document.getElementById('init-perm-inv').checked,
+        canAttendance: document.getElementById('init-perm-att').checked,
+        canSalary: document.getElementById('init-perm-sal').checked,
+        canReports: document.getElementById('init-perm-rep').checked,
         monthlySalary: salary,
         advanceTaken: 0,
         presentDays: 0,
         halfDays: 0,
         absentDays: 0,
         salaryPaid: false
-      });
+      }));
       if (!state.attendanceRoster.some(r => r.name.toLowerCase() === name.toLowerCase())) {
         state.attendanceRoster.push({ id: staffId, name, role });
       }
       saveState(true);
       renderAll();
       showToast(`Added ${name}`);
+    }
+
+    function updateStaffPassword(id) {
+      if (!isAdminRole()) {
+        showToast('Admin access required');
+        return;
+      }
+      const inp = document.getElementById('staff-pass-input-' + id);
+      const member = state.staff.find(s => s.id === id);
+      if (!inp || !member) return;
+      const newPass = inp.value.trim();
+      member.password = newPass;
+      saveState(true);
+      renderAll();
+      showToast(newPass ? `Password updated for ${member.name}` : `Reset ${member.name} to default staff password`);
     }
 
     function toggleStaffPermission(id, permKey) {
@@ -2865,6 +2966,7 @@
       member[permKey] = !member[permKey];
       saveState(true);
       renderAll();
+      showToast(`Updated ${member.name} permission`);
     }
 
     function toggleStaffActiveStatus(id) {
@@ -2874,7 +2976,7 @@
       member.active = !member.active;
       saveState(true);
       renderAll();
-      showToast(`${member.name} access ${member.active ? 'granted' : 'revoked'}`);
+      showToast(`${member.name} login ${member.active ? 'allowed' : 'blocked'}`);
     }
 
     function removeStaffMember(id) {
@@ -2885,7 +2987,7 @@
       state.staff.splice(idx, 1);
       saveState(true);
       renderAll();
-      showToast(`Deleted ${removed.name}`);
+      showToast(`Removed ${removed.name}`);
     }
 
     function getCombinedAttendanceList() {
@@ -2939,7 +3041,7 @@
     }
 
     function markRosterAttendance(name, status) {
-      const dateKey = state.selectedDate || '2026-11-17';
+      const dateKey = state.selectedDate || '2026-11-28';
       if (!state.attendanceLogs[dateKey]) {
         state.attendanceLogs[dateKey] = {};
       }
@@ -2961,7 +3063,7 @@
     }
 
     function renderAttendanceView() {
-      const dateKey = state.selectedDate || '2026-11-17';
+      const dateKey = state.selectedDate || '2026-11-28';
       const list = getCombinedAttendanceList();
       const dayMap = state.attendanceLogs[dateKey] || {};
       const presentCount = list.filter(item => dayMap[item.name] === 'Present').length;
@@ -3042,8 +3144,9 @@
     function computeNetSalaryForStaff(member) {
       const base = Number(member.monthlySalary) || 0;
       const adv = Number(member.advanceTaken) || 0;
-      const halfDed = Math.round((base / 30) * 0.5 * (Number(member.halfDays) || 0));
-      const absDed = Math.round((base / 30) * (Number(member.absentDays) || 0));
+      const attSum = getStaffAttendanceSummary(member.name);
+      const halfDed = Math.round((base / 30) * 0.5 * (attSum.hd || Number(member.halfDays) || 0));
+      const absDed = Math.round((base / 30) * (attSum.a || Number(member.absentDays) || 0));
       return Math.max(0, base - adv - halfDed - absDed);
     }
 
@@ -3070,7 +3173,7 @@
         staffName: member ? member.name : staffName,
         amount,
         note,
-        date: state.selectedDate || '2026-11-17'
+        date: state.selectedDate || '2026-11-28'
       });
 
       saveState(true);
@@ -3309,7 +3412,7 @@
 
           <div class="card-elevated p-4 space-y-3 text-xs">
             <div class="flex items-center justify-between">
-              <div class="font-bold text-amber-400 text-sm">Admin &amp; Staff Passwords</div>
+              <div class="font-bold text-amber-400 text-sm">Admin &amp; Default Staff Passwords</div>
               ${!admin ? `<button onclick="openAuthModal()" class="text-amber-300 underline font-semibold">Login as Admin to Edit</button>` : ''}
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3325,7 +3428,7 @@
                 />
               </div>
               <div>
-                <label class="text-slate-400 block mb-1">Staff Password (Default: staff123)</label>
+                <label class="text-slate-400 block mb-1">Default Staff Password (Default: staff123)</label>
                 <input
                   id="set-staff-pass"
                   type="password"
@@ -3376,10 +3479,10 @@
     function openAuthModal() {
       document.getElementById('auth-role-select').value = state.authSession.role || 'Admin';
       const staffSel = document.getElementById('auth-staff-member');
-      const activeStaff = state.staff.filter(s => s.active);
-      staffSel.innerHTML = (activeStaff.length ? activeStaff : state.staff)
-        .map(s => `<option value="${s.name}">${s.name} — ${s.role}</option>`)
-        .join('');
+      const activeStaff = state.staff.filter(s => s.active !== false);
+      staffSel.innerHTML = activeStaff.length
+        ? activeStaff.map(s => `<option value="${s.name}">${s.name} — ${s.role}</option>`).join('')
+        : `<option value="">No active staff added yet</option>`;
       document.getElementById('auth-password-input').value = '';
       onAuthRoleChange();
       applySessionGateState();
@@ -3403,7 +3506,7 @@
       document.getElementById('auth-staff-picker-wrap').classList.toggle('hidden', role !== 'Staff');
       document.getElementById('auth-hint-text').textContent = role === 'Admin'
         ? 'Admin password: ' + (state.authCredentials.adminPassword ? 'Custom set' : 'admin123')
-        : 'Staff password: ' + (state.authCredentials.staffPassword ? 'Custom set' : 'staff123');
+        : 'Staff password: Individual staff password or default (' + (state.authCredentials.staffPassword ? 'Custom set' : 'staff123') + ')';
     }
 
     function submitRoleLogin() {
@@ -3417,17 +3520,31 @@
         }
         state.authSession = { role: 'Admin', userName: 'Admin', title: 'Owner' };
       } else {
-        if (pwd !== getStaffPasswordValue()) {
+        const chosenName = document.getElementById('auth-staff-member').value;
+        const memberObj = state.staff.find(s => s.name === chosenName);
+        if (!memberObj) {
+          showToast('Select a valid active staff member');
+          return;
+        }
+        if (memberObj.active === false) {
+          showToast('This staff login is blocked by Admin');
+          return;
+        }
+        const expectedPass = (memberObj.password && memberObj.password.trim())
+          ? memberObj.password.trim()
+          : getStaffPasswordValue();
+        if (pwd !== expectedPass) {
           showToast('Wrong Staff password');
           return;
         }
-        const chosenName = document.getElementById('auth-staff-member').value || 'Staff Member';
-        const memberObj = state.staff.find(s => s.name === chosenName);
         state.authSession = {
           role: 'Staff',
-          userName: chosenName,
-          title: memberObj ? memberObj.role : 'Counter Staff'
+          userName: memberObj.name,
+          title: memberObj.role
         };
+        if (!canAccessView(state.activeView)) {
+          state.activeView = 'dashboard';
+        }
       }
 
       isPosSessionUnlocked = true;
@@ -3480,6 +3597,36 @@
       showToast('SC588 Bluetooth settings saved');
     }
 
+    async function ensureBluetoothConnected() {
+      if (btSession.connected && btSession.characteristic) {
+        return true;
+      }
+      if (!navigator.bluetooth || !btSession.device || !btSession.device.gatt) {
+        return false;
+      }
+      try {
+        const server = btSession.device.gatt.connected
+          ? btSession.device.gatt
+          : await btSession.device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        for (const svc of services) {
+          const chars = await svc.getCharacteristics();
+          for (const ch of chars) {
+            if (ch.properties.write || ch.properties.writeWithoutResponse) {
+              btSession.characteristic = ch;
+              btSession.connected = true;
+              syncBluetoothModalLabels();
+              return true;
+            }
+          }
+        }
+      } catch (err) {
+        btSession.connected = false;
+        btSession.characteristic = null;
+      }
+      return false;
+    }
+
     async function connectBluetoothPrinter() {
       if (!navigator.bluetooth) {
         showToast('Use Chrome on Android/PC for direct Bluetooth or Print Bill (F8)');
@@ -3504,23 +3651,7 @@
           syncBluetoothModalLabels();
         });
 
-        const server = await device.gatt.connect();
-        const services = await server.getPrimaryServices();
-        let writableChar = null;
-        for (const svc of services) {
-          const chars = await svc.getCharacteristics();
-          for (const ch of chars) {
-            if (ch.properties.write || ch.properties.writeWithoutResponse) {
-              writableChar = ch;
-              break;
-            }
-          }
-          if (writableChar) break;
-        }
-
-        btSession.characteristic = writableChar;
-        btSession.connected = true;
-        syncBluetoothModalLabels();
+        await ensureBluetoothConnected();
         showToast(`Connected to ${btSession.deviceName}`);
       } catch (err) {
         showToast('Bluetooth pairing cancelled or unavailable');
@@ -3580,6 +3711,9 @@
     }
 
     async function sendOrderToBluetoothSC588(order, mode = 'BILL') {
+      if (!btSession.connected || !btSession.characteristic) {
+        await ensureBluetoothConnected();
+      }
       if (!btSession.connected || !btSession.characteristic) return false;
       const bytes = buildEscPosReceiptBytes(order, mode);
       const copies = (state.settings.btPrinter && state.settings.btPrinter.copies) || 1;
@@ -3618,7 +3752,7 @@
 
     async function printActiveReceiptViaBluetoothOrBrowser() {
       const targetOrder = lastPrintedOrder || state.orders[0];
-      if (targetOrder && btSession.connected) {
+      if (targetOrder) {
         const ok = await sendOrderToBluetoothSC588(targetOrder, activePrintMode);
         if (ok) {
           showToast(`Printed ${activePrintMode === 'KOT' ? (targetOrder._kotNo || 'KOT') : targetOrder.id} on ${btSession.deviceName || 'SC588'}`);
@@ -3663,7 +3797,7 @@
       `;
 
       document.getElementById('print-modal').classList.remove('hidden');
-      if (btSession.connected) {
+      if (btSession.connected || btSession.device) {
         sendOrderToBluetoothSC588(lastPrintedOrder, 'KOT').catch(() => {});
       }
     }
@@ -3710,7 +3844,7 @@
       `;
 
       document.getElementById('print-modal').classList.remove('hidden');
-      if (btSession.connected) {
+      if (btSession.connected || btSession.device) {
         sendOrderToBluetoothSC588(order, 'BILL').catch(() => {});
       }
     }
@@ -3769,7 +3903,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `MS_CAFE_POS_BACKUP_${state.selectedDate || '2026-11-17'}.json`;
+      a.download = `MS_CAFE_POS_BACKUP_${state.selectedDate || '2026-11-28'}.json`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -3782,6 +3916,7 @@
         try {
           const imported = JSON.parse(e.target.result);
           state = { ...createInitialState(), ...imported, version: STATE_VERSION, updatedAt: Date.now() };
+          if (Array.isArray(state.staff)) state.staff = state.staff.map(normalizeStaffRecord);
           saveState(true);
           closeSyncModal();
           renderAll();
@@ -3814,6 +3949,9 @@
     }
 
     function renderView() {
+      if (!canAccessView(state.activeView)) {
+        state.activeView = 'dashboard';
+      }
       const container = document.getElementById('view-container');
       const map = {
         dashboard: renderDashboardView,
