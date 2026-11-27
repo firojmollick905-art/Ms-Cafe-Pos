@@ -1,0 +1,3117 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MS CAFE &amp; RESTAURANT POS | v1.0 Cloud</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #080d18;
+      color: #f1f5f9;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    .pos-shell {
+      background: radial-gradient(circle at 18% 0%, #14223a 0%, #090f1c 48%, #060a13 100%);
+      min-height: 100vh;
+    }
+
+    .card-surface {
+      background: linear-gradient(180deg, rgba(19, 29, 49, 0.94) 0%, rgba(12, 19, 34, 0.96) 100%);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      border-radius: 16px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-elevated {
+      background: rgba(15, 24, 41, 0.85);
+      border: 1px solid rgba(71, 85, 105, 0.45);
+      border-radius: 12px;
+    }
+
+    .sidebar-panel {
+      background: linear-gradient(180deg, #0b1220 0%, #080d17 100%);
+      border-right: 1px solid rgba(30, 41, 59, 0.9);
+    }
+
+    .nav-active {
+      background: linear-gradient(90deg, #b91c1c 0%, #991b1b 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(185, 28, 28, 0.35);
+    }
+
+    .kpi-emerald {
+      background: linear-gradient(135deg, #092c25 0%, #0d4b3e 100%);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .kpi-blue {
+      background: linear-gradient(135deg, #0d2347 0%, #163b73 100%);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+    }
+
+    .kpi-amber {
+      background: linear-gradient(135deg, #3b2407 0%, #693f0b 100%);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+
+    .kpi-purple {
+      background: linear-gradient(135deg, #271247 0%, #461d7a 100%);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+    }
+
+    .kpi-rose {
+      background: linear-gradient(135deg, #3b0b22 0%, #6b123b 100%);
+      border: 1px solid rgba(251, 113, 133, 0.35);
+    }
+
+    .kpi-mint {
+      background: linear-gradient(135deg, #073322 0%, #0f5c3d 100%);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+
+    .action-red {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+    }
+
+    .action-purple {
+      background: linear-gradient(180deg, #8b5cf6 0%, #6d28d9 100%);
+    }
+
+    .action-orange {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+    }
+
+    .action-sky {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+    }
+
+    .action-green {
+      background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+    }
+
+    .action-teal {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+    }
+
+    .tbl-occupied {
+      background: linear-gradient(160deg, #4a1219 0%, #2d0b10 100%);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+    }
+
+    .tbl-available {
+      background: linear-gradient(160deg, #0b3324 0%, #071f16 100%);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+    }
+
+    .tbl-reserved {
+      background: linear-gradient(160deg, #472c08 0%, #2b1a04 100%);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+
+    .cat-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 1px solid rgba(71, 85, 105, 0.5);
+      min-height: 98px;
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .cat-card:hover {
+      transform: translateY(-2px);
+      border-color: #fbbf24;
+    }
+
+    .cat-card img {
+      width: 100%;
+      height: 98px;
+      object-fit: cover;
+      display: block;
+      filter: brightness(0.72);
+    }
+
+    .cat-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(8, 13, 24, 0.1) 25%, rgba(8, 13, 24, 0.92) 100%);
+      display: flex;
+      align-items: flex-end;
+      padding: 8px;
+    }
+
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #print-modal,
+      #print-modal * {
+        visibility: visible !important;
+      }
+      #print-modal {
+        position: fixed !important;
+        inset: 0 !important;
+        background: #ffffff !important;
+        display: flex !important;
+        align-items: flex-start !important;
+        justify-content: center !important;
+        padding: 0 !important;
+      }
+      #thermal-print-area {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="pos-shell text-slate-100 antialiased">
+  <div class="min-h-screen flex flex-col">
+    <!-- Main Workspace Layout -->
+    <div class="flex-1 flex min-w-0">
+      <!-- Mobile Sidebar Backdrop -->
+      <div
+        id="sidebar-backdrop"
+        onclick="toggleMobileSidebar(false)"
+        class="fixed inset-0 z-30 bg-black/70 hidden lg:hidden"
+      ></div>
+
+      <!-- Left Navigation Sidebar -->
+      <aside
+        id="sidebar"
+        class="sidebar-panel fixed lg:static inset-y-0 left-0 z-40 w-64 shrink-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col justify-between"
+      >
+        <div>
+          <!-- Brand Emblem Header -->
+          <div class="px-4 py-4 border-b border-slate-800/90 flex items-center justify-between">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/50 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                  <circle cx="12" cy="12" r="9" />
+                </svg>
+              </div>
+              <div class="min-w-0">
+                <div id="brand-name-display" class="text-sm font-extrabold tracking-tight text-amber-400 truncate">
+                  MS CAFE &amp; RESTAURANT
+                </div>
+                <div id="brand-since-display" class="text-[11px] text-slate-400">Since 2024</div>
+              </div>
+            </div>
+            <button
+              onclick="toggleMobileSidebar(false)"
+              class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white"
+              aria-label="Close menu"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Navigation Links -->
+          <nav id="sidebar-nav" class="p-3 space-y-1 text-xs sm:text-[13px] font-medium"></nav>
+        </div>
+
+        <!-- Sidebar Multi-Device Sync Card -->
+        <div class="p-3 border-t border-slate-800/90">
+          <div class="card-elevated p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-amber-300">2 PC + 1 Android Sync</span>
+              <span id="sidebar-sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            </div>
+            <div id="sidebar-sync-sub" class="text-[11px] text-slate-400">PC-1 (Counter) • Live Ready</div>
+            <button
+              onclick="openSyncModal()"
+              class="w-full mt-1 py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-amber-300 border border-slate-700 transition"
+            >
+              Sync / Export / Import
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Content Area -->
+      <div class="flex-1 flex flex-col min-w-0">
+        <!-- Top Header Bar -->
+        <header class="sticky top-0 z-20 bg-[#0b1220]/95 backdrop-blur-md border-b border-slate-800/90 px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button
+              onclick="toggleMobileSidebar(true)"
+              class="lg:hidden p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200"
+              aria-label="Open menu"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+            <h1 id="page-title" class="text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate">
+              Dashboard
+            </h1>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <!-- Date Picker -->
+            <div class="flex items-center gap-1.5 bg-[#131e33] border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs">
+              <span class="text-slate-400 hidden sm:inline">Today,</span>
+              <input
+                id="header-date-input"
+                type="date"
+                onchange="handleDateChange(this.value)"
+                class="bg-transparent text-slate-100 font-semibold focus:outline-none text-xs"
+              />
+            </div>
+
+            <!-- Branch Selector -->
+            <select
+              id="header-branch-select"
+              onchange="handleBranchChange(this.value)"
+              class="bg-[#131e33] border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-100 focus:outline-none"
+            >
+              <option value="MS Cafe (Main Branch)">MS Cafe (Main Branch)</option>
+              <option value="MS Cafe (City Lounge)">MS Cafe (City Lounge)</option>
+              <option value="MS Cafe (Cloud Kitchen)">MS Cafe (Cloud Kitchen)</option>
+            </select>
+
+            <!-- Notification Bell -->
+            <button
+              onclick="showToast('All 2 PC + 1 Android POS stations are healthy')"
+              class="relative p-2 rounded-xl bg-[#131e33] border border-slate-700/80 text-slate-300 hover:text-white"
+              title="Notifications"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0h6z" />
+              </svg>
+              <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>
+            </button>
+
+            <!-- Admin / Staff Session Badge + Login / Role Button -->
+            <div class="flex items-center gap-2 bg-[#131e33] border border-slate-700/80 rounded-xl px-2.5 py-1">
+              <div
+                id="header-user-avatar"
+                class="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-500 to-amber-400 flex items-center justify-center text-slate-950 font-extrabold text-xs shrink-0"
+              >
+                AD
+              </div>
+              <div class="leading-tight hidden sm:block">
+                <div id="header-user-name" class="text-xs font-bold text-white">Admin</div>
+                <div id="header-user-role" class="text-[10px] text-slate-400">Owner</div>
+              </div>
+              <button
+                onclick="openAuthModal()"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-amber-300 transition"
+              >
+                Login / Role
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Dynamic View Container -->
+        <main id="view-container" class="flex-1 p-3 sm:p-5 space-y-4 max-w-[1600px] w-full mx-auto"></main>
+
+        <!-- Bottom Status Bar -->
+        <footer class="bg-[#080d17] border-t border-slate-800/90 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <div class="flex items-center gap-3">
+            <span class="font-bold text-slate-200">MS CAFE &amp; RESTAURANT POS</span>
+            <span class="text-slate-600">|</span>
+            <span>v1.0 Cloud</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-4">
+            <button onclick="openSyncModal()" class="flex items-center gap-1.5 text-emerald-400 font-semibold hover:underline">
+              <span id="footer-sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+              <span id="footer-sync-label">Online (Cloud Sync)</span>
+            </button>
+            <button onclick="quickBackupNow()" class="flex items-center gap-1.5 text-slate-300 hover:text-amber-300">
+              <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span id="footer-backup-label">Backup: Today 10:45 AM</span>
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div
+    id="toast-banner"
+    class="fixed bottom-14 right-4 z-50 hidden bg-slate-900 border border-amber-400/60 text-amber-200 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold"
+  ></div>
+
+  <!-- 58mm Thermal Bill Print Modal (SC588) -->
+  <div
+    id="print-modal"
+    class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto"
+  >
+    <div class="card-surface w-full max-w-md p-4 sm:p-5 shadow-2xl my-auto">
+      <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-base font-bold text-amber-400">Thermal Bill Preview (SC588 / 58mm)</h3>
+          <p id="print-bt-status" class="text-[11px] text-slate-400">Bluetooth: Disconnected</p>
+        </div>
+        <button onclick="closePrintModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="flex justify-center bg-[#070b14] p-4 rounded-xl border border-slate-800 overflow-x-auto">
+        <div
+          id="thermal-print-area"
+          class="bg-white text-slate-900 font-mono text-xs p-3 rounded shadow-md transition-all"
+          style="width: 224px;"
+        ></div>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button
+            onclick="togglePaperWidth()"
+            class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200"
+          >
+            Paper: <span id="modal-paper-label">58mm</span>
+          </button>
+          <button
+            onclick="openBluetoothPrinterModal()"
+            class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-xs font-semibold text-amber-300"
+          >
+            BT Printer
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="closePrintModal()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">
+            Close
+          </button>
+          <button
+            onclick="printActiveReceiptViaBluetoothOrBrowser()"
+            class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold"
+          >
+            Print Bill (F8)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bluetooth Thermal Printer Settings Modal (Model SC588) -->
+  <div
+    id="bt-printer-modal"
+    class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto"
+  >
+    <div class="card-surface w-full max-w-xl p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-amber-400">Bluetooth Thermal Printer Settings</h3>
+          <p class="text-xs text-slate-400">Portable Thermal Printer • Model No: SC588 (5V, 58mm Mobile Receipt)</p>
+        </div>
+        <button onclick="closeBluetoothPrinterModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="card-elevated p-3 space-y-1">
+          <div class="text-slate-400">Printer Model</div>
+          <div class="font-bold text-white">Portable Thermal Printer — SC588</div>
+          <div class="text-[11px] text-emerald-400">Paper Width: 58mm (32 chars/line)</div>
+        </div>
+        <div class="card-elevated p-3 space-y-1">
+          <div class="text-slate-400">Connection Status</div>
+          <div id="bt-modal-status" class="font-bold text-amber-300">Disconnected</div>
+          <div id="bt-modal-device-name" class="text-[11px] text-slate-400">Device: SC588 (Portable 58mm)</div>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-slate-400 block mb-1">Preferred Bluetooth Device Name</label>
+            <input id="bt-device-filter" type="text" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">ESC/POS Currency Label (SC588)</label>
+            <select id="bt-currency-mode" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+              <option value="Rs.">Rs. (Recommended — avoids symbol glitch)</option>
+              <option value="INR ">INR (Clean standard ASCII)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-slate-400 block mb-1">Auto-Connect on Print</label>
+            <select id="bt-auto-connect" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+              <option value="true">Enabled</option>
+              <option value="false">Manual Only</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Feed Lines After Cut</label>
+            <input id="bt-feed-lines" type="number" min="1" max="8" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-1">Print Copies</label>
+            <input id="bt-copies" type="number" min="1" max="3" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+          </div>
+        </div>
+
+        <div class="card-elevated p-3 text-[11px] text-slate-300 leading-relaxed">
+          <strong class="text-amber-400">SC588 Bluetooth Setup:</strong> Enable Bluetooth on your Android phone or PC (Chrome/Edge), power on SC588, click <strong>Connect Bluetooth Printer</strong>, and select SC588. For browser print preview or offline file mode, click <strong>Print Bill (F8)</strong>.
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="connectBluetoothPrinter()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold">
+            Connect Bluetooth Printer
+          </button>
+          <button onclick="disconnectBluetoothPrinter()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300">
+            Disconnect
+          </button>
+          <button onclick="sendTestPrintToSC588()" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">
+            Test Print SC588
+          </button>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="closeBluetoothPrinterModal()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Close</button>
+          <button onclick="saveBluetoothPrinterSettings()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">Save BT Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin & Staff Password Login Modal -->
+  <div
+    id="auth-modal"
+    class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto"
+  >
+    <div class="card-surface w-full max-w-md p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-amber-400">Admin &amp; Staff Login</h3>
+          <p class="text-xs text-slate-400">Authenticate role password for MS CAFE POS</p>
+        </div>
+        <button onclick="closeAuthModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-slate-400 block mb-1">Role</label>
+          <select id="auth-role-select" onchange="onAuthRoleChange()" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold">
+            <option value="Admin">Admin (Owner — Full Access &amp; Bill Delete Approval)</option>
+            <option value="Staff">Staff (Counter / Floor — Orders, KOT, Billing)</option>
+          </select>
+        </div>
+
+        <div id="auth-staff-picker-wrap" class="hidden">
+          <label class="text-slate-400 block mb-1">Staff Member</label>
+          <select id="auth-staff-member" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2.5 text-white"></select>
+        </div>
+
+        <div>
+          <label class="text-slate-400 block mb-1">Password</label>
+          <input
+            id="auth-password-input"
+            type="password"
+            placeholder="Enter password"
+            onkeydown="if(event.key==='Enter') submitRoleLogin()"
+            class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+          />
+          <div id="auth-hint-text" class="text-[11px] text-slate-400 mt-1.5"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+        <button onclick="closeAuthModal()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
+        <button onclick="submitRoleLogin()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
+          Unlock Session
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Approval Modal for Deleting / Cancelling Bills -->
+  <div
+    id="bill-delete-approval-modal"
+    class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto"
+  >
+    <div class="card-surface w-full max-w-md p-5 sm:p-6 shadow-2xl my-auto space-y-4 border border-rose-500/40">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-base font-bold text-rose-400">Admin Approval Required — Delete Bill</h3>
+          <p id="delete-bill-summary" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <button onclick="closeBillDeleteModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-slate-400 block mb-1">Admin Password</label>
+          <input
+            id="delete-approval-admin-pass"
+            type="password"
+            placeholder="Enter Admin password to approve deletion"
+            class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white"
+          />
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">Reason for Bill Deletion</label>
+          <input
+            id="delete-approval-reason"
+            type="text"
+            placeholder="e.g. Duplicate order / Customer cancelled"
+            class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white"
+          />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+        <button onclick="closeBillDeleteModal()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
+        <button onclick="confirmBillDeletionWithAdminApproval()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">
+          Approve &amp; Delete Bill
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 Computers + 1 Android Free Sync Modal -->
+  <div
+    id="sync-modal"
+    class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto"
+  >
+    <div class="card-surface w-full max-w-xl p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-amber-400">2 Computers + 1 Android Free Sync</h3>
+          <p class="text-xs text-slate-400">Free Firebase Realtime Sync + Offline Queue + JSON Backup/Restore</p>
+        </div>
+        <button onclick="closeSyncModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div class="card-elevated p-3">
+          <div class="font-bold text-emerald-400">Computer 1</div>
+          <div class="text-slate-300 mt-0.5">Cash Counter &amp; Billing</div>
+        </div>
+        <div class="card-elevated p-3">
+          <div class="font-bold text-sky-400">Computer 2</div>
+          <div class="text-slate-300 mt-0.5">Admin, Stock &amp; Reports</div>
+        </div>
+        <div class="card-elevated p-3">
+          <div class="font-bold text-amber-400">Android Device</div>
+          <div class="text-slate-300 mt-0.5">Floor / KOT / Order App</div>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-slate-400 block mb-1">Station Label on This Device</label>
+          <input id="sync-station-label" type="text" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">Firebase Realtime Database URL (Free Spark Plan)</label>
+          <input id="sync-firebase-url" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">Shared Cafe Room Key</label>
+          <input id="sync-room-key" type="text" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div class="flex items-center justify-between card-elevated p-3">
+          <div>
+            <div class="font-semibold text-white">Simulate Offline Mode</div>
+            <div class="text-[11px] text-slate-400">Queue bills locally and push when reconnected</div>
+          </div>
+          <input id="sync-offline-toggle" type="checkbox" class="w-4 h-4 accent-amber-400" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportStateJson()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200">
+            Export JSON
+          </button>
+          <label class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer">
+            Import JSON
+            <input type="file" accept=".json" onchange="importStateJson(event)" class="hidden" />
+          </label>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="closeSyncModal()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Close</button>
+          <button onclick="saveSyncSettingsAndPush()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
+            Save &amp; Sync Now
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'MS_CAFE_POS_V1_STATE';
+    const SYNC_CHANNEL_NAME = 'MS_CAFE_POS_SYNC_CHANNEL';
+
+    const CATEGORIES = [
+      {
+        id: 'Biryani',
+        label: 'Biryani',
+        img: 'https://placehold.co/320x180/1e293b/fbbf24?text=Biryani'
+      },
+      {
+        id: 'Indian Gravy & Dal',
+        label: 'Indian Gravy & Dal',
+        img: 'https://placehold.co/320x180/1e293b/f97316?text=Gravy+%26+Dal'
+      },
+      {
+        id: 'Tandoor & Kabab',
+        label: 'Tandoor & Kabab',
+        img: 'https://placehold.co/320x180/1e293b/ef4444?text=Tandoor+%26+Kabab'
+      },
+      {
+        id: 'Chinese Non-Veg',
+        label: 'Chinese Non-Veg',
+        img: 'https://placehold.co/320x180/1e293b/f59e0b?text=Chinese+Non-Veg'
+      },
+      {
+        id: 'Rice & Noodles',
+        label: 'Rice & Noodles',
+        img: 'https://placehold.co/320x180/1e293b/38bdf8?text=Rice+%26+Noodles'
+      },
+      {
+        id: 'Roll & Momo',
+        label: 'Roll & Momo',
+        img: 'https://placehold.co/320x180/1e293b/a78bfa?text=Roll+%26+Momo'
+      },
+      {
+        id: 'Soup & Snacks',
+        label: 'Soup & Snacks',
+        img: 'https://placehold.co/320x180/1e293b/34d399?text=Soup+%26+Snacks'
+      },
+      {
+        id: 'Tea / Coffee',
+        label: 'Tea / Coffee',
+        img: 'https://placehold.co/320x180/1e293b/fbbf24?text=Tea+%2F+Coffee'
+      }
+    ];
+
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'Dashboard', icon: 'home' },
+      { id: 'pos', label: 'POS / New Order', icon: 'cart' },
+      { id: 'tables', label: 'Table Management', icon: 'table' },
+      { id: 'kot', label: 'KOT / Kitchen', icon: 'flame', badgeKey: 'kotCount' },
+      { id: 'orders', label: 'Orders', icon: 'bag' },
+      { id: 'menu', label: 'Menu & Price', icon: 'menu' },
+      { id: 'inventory', label: 'Inventory / Stock', icon: 'box' },
+      { id: 'purchase', label: 'Purchase', icon: 'purchase' },
+      { id: 'expense', label: 'Expense', icon: 'wallet' },
+      { id: 'reports', label: 'Reports', icon: 'chart' },
+      { id: 'customers', label: 'Customers', icon: 'users' },
+      { id: 'staff', label: 'Staff & Access', icon: 'shield' },
+      { id: 'settings', label: 'Settings', icon: 'gear' }
+    ];
+
+    function createInitialState() {
+      return {
+        updatedAt: Date.now(),
+        activeView: 'dashboard',
+        selectedDate: '2026-11-17',
+        branch: 'MS Cafe (Main Branch)',
+        chartRange: 'Today',
+        selectedCategory: 'All',
+        posOrderType: 'Dine In',
+        posTableId: 'T3',
+        posCustomerPhone: '',
+        posCustomerName: '',
+        posPaymentMethod: 'Cash',
+        authSession: {
+          role: 'Admin',
+          userName: 'Admin',
+          title: 'Owner'
+        },
+        authCredentials: {
+          adminPassword: '',
+          staffPassword: ''
+        },
+        // Persistent active orders per table so tables stay loaded & occupied across view switches
+        tableOrders: {
+          T1: {
+            orderId: '#134',
+            customerName: 'Rohan Das',
+            customerPhone: '9830011223',
+            paymentMethod: 'Card',
+            startedAt: '06:18 PM',
+            items: [
+              { menuId: 'M01', name: 'Chicken Dum Biryani', price: 240, qty: 2 },
+              { menuId: 'M14', name: 'Masala Chai', price: 30, qty: 2 }
+            ]
+          },
+          T3: {
+            orderId: '#138',
+            customerName: 'Ananya Sen',
+            customerPhone: '9830044556',
+            paymentMethod: 'Cash',
+            startedAt: '07:12 PM',
+            items: [
+              { menuId: 'M03', name: 'Paneer Tikka Masala', price: 210, qty: 2 },
+              { menuId: 'M11', name: 'Double Chicken Roll', price: 110, qty: 2 }
+            ]
+          },
+          T6: {
+            orderId: '#136',
+            customerName: 'Priya Saha',
+            customerPhone: '9007788991',
+            paymentMethod: 'UPI',
+            startedAt: '06:54 PM',
+            items: [
+              { menuId: 'M02', name: 'Mutton Handi Biryani', price: 320, qty: 2 },
+              { menuId: 'M05', name: 'Chicken Tandoori Half', price: 260, qty: 2 }
+            ]
+          },
+          T8: {
+            orderId: '#139',
+            customerName: 'Arjun Bose',
+            customerPhone: '',
+            paymentMethod: 'Cash',
+            startedAt: '07:21 PM',
+            items: [
+              { menuId: 'M09', name: 'Chicken Hakka Noodles', price: 170, qty: 3 },
+              { menuId: 'M15', name: 'Café Cold Coffee', price: 90, qty: 3 }
+            ]
+          }
+        },
+        billDeletionLogs: [],
+        cart: [
+          { menuId: 'M03', name: 'Paneer Tikka Masala', price: 210, qty: 2 },
+          { menuId: 'M11', name: 'Double Chicken Roll', price: 110, qty: 2 }
+        ],
+        metrics: {
+          baseSales: 42560,
+          baseOrders: 138,
+          baseDineIn: 92,
+          baseTakeaway: 28,
+          baseDelivery: 18,
+          baseProfit: 10820,
+          extraSales: 0,
+          extraOrders: 0,
+          extraDineIn: 0,
+          extraTakeaway: 0,
+          extraDelivery: 0,
+          extraProfit: 0
+        },
+        hourlySalesToday: {
+          labels: ['11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM', '6 PM', '7 PM', '8 PM', '9 PM', '10 PM'],
+          values: [3200, 6800, 12100, 10200, 18400, 17800, 15600, 24500, 31400, 29800, 42560, 33200]
+        },
+        tables: [
+          { id: 'T1', status: 'Occupied', elapsedMin: 56, guest: 'Rohan Das', amount: 540 },
+          { id: 'T2', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
+          { id: 'T3', status: 'Occupied', elapsedMin: 25, guest: 'Ananya Sen', amount: 680 },
+          { id: 'T4', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
+          { id: 'T5', status: 'Reserved', elapsedMin: 0, guest: '7:00 PM', amount: 0 },
+          { id: 'T6', status: 'Occupied', elapsedMin: 40, guest: 'Priya Saha', amount: 1240 },
+          { id: 'T7', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
+          { id: 'T8', status: 'Occupied', elapsedMin: 18, guest: 'Arjun Bose', amount: 780 },
+          { id: 'T9', status: 'Available', elapsedMin: 0, guest: '', amount: 0 },
+          { id: 'T10', status: 'Available', elapsedMin: 0, guest: '', amount: 0 }
+        ],
+        orders: [
+          { id: '#138', type: 'Dine In', table: 'T3', items: 'Paneer Tikka Masala x2, Double Chicken Roll x2', amount: 680, status: 'In Kitchen', payment: 'Cash', time: '07:12 PM' },
+          { id: '#137', type: 'Delivery', table: '-', items: 'Chicken Hakka Noodles x2, Chilli Chicken Dry x1', amount: 540, status: 'Preparing', payment: 'UPI', time: '07:03 PM' },
+          { id: '#136', type: 'Dine In', table: 'T6', items: 'Mutton Handi Biryani x2, Chicken Tandoori Half x2', amount: 1240, status: 'Ready', payment: 'UPI', time: '06:54 PM' },
+          { id: '#135', type: 'Takeaway', table: '-', items: 'Veg Schezwan Fried Rice x2, Masala Chai x2', amount: 420, status: 'Completed', payment: 'Cash', time: '06:35 PM' },
+          { id: '#134', type: 'Dine In', table: 'T1', items: 'Chicken Dum Biryani x2, Masala Chai x2', amount: 950, status: 'Completed', payment: 'Card', time: '06:18 PM' }
+        ],
+        menu: [
+          { id: 'M01', name: 'Chicken Dum Biryani', category: 'Biryani', price: 240, available: true },
+          { id: 'M02', name: 'Mutton Handi Biryani', category: 'Biryani', price: 320, available: true },
+          { id: 'M03', name: 'Paneer Tikka Masala', category: 'Indian Gravy & Dal', price: 210, available: true },
+          { id: 'M04', name: 'Dal Makhani Tadka', category: 'Indian Gravy & Dal', price: 160, available: true },
+          { id: 'M05', name: 'Chicken Tandoori Half', category: 'Tandoor & Kabab', price: 260, available: true },
+          { id: 'M06', name: 'Seekh Kabab Platter', category: 'Tandoor & Kabab', price: 230, available: true },
+          { id: 'M07', name: 'Chilli Chicken Dry', category: 'Chinese Non-Veg', price: 220, available: true },
+          { id: 'M08', name: 'Garlic Prawn Stir Fry', category: 'Chinese Non-Veg', price: 340, available: true },
+          { id: 'M09', name: 'Chicken Hakka Noodles', category: 'Rice & Noodles', price: 170, available: true },
+          { id: 'M10', name: 'Veg Schezwan Fried Rice', category: 'Rice & Noodles', price: 150, available: true },
+          { id: 'M11', name: 'Double Chicken Roll', category: 'Roll & Momo', price: 110, available: true },
+          { id: 'M12', name: 'Steamed Chicken Momo (8 pcs)', category: 'Roll & Momo', price: 130, available: true },
+          { id: 'M13', name: 'Hot & Sour Soup', category: 'Soup & Snacks', price: 110, available: true },
+          { id: 'M14', name: 'Masala Chai', category: 'Tea / Coffee', price: 30, available: true },
+          { id: 'M15', name: 'Café Cold Coffee', category: 'Tea / Coffee', price: 90, available: true }
+        ],
+        inventory: [
+          { id: 'INV-1', name: 'Basmati Rice (Premium)', unit: 'kg', stock: 42, reorder: 15 },
+          { id: 'INV-2', name: 'Fresh Chicken', unit: 'kg', stock: 18, reorder: 10 },
+          { id: 'INV-3', name: 'Paneer Block', unit: 'kg', stock: 9, reorder: 5 },
+          { id: 'INV-4', name: 'Refined Cooking Oil', unit: 'L', stock: 24, reorder: 10 },
+          { id: 'INV-5', name: 'Tea Dust & Coffee Beans', unit: 'kg', stock: 7, reorder: 3 }
+        ],
+        purchases: [
+          { id: 'PUR-901', vendor: 'Bengal Agro Mart', item: 'Basmati Rice + Spices', amount: 6400, date: '2026-11-17' },
+          { id: 'PUR-902', vendor: 'Metro Fresh Meats', item: 'Chicken & Mutton Cuts', amount: 8950, date: '2026-11-17' }
+        ],
+        expenses: [
+          { id: 'EXP-501', category: 'LPG & Utilities', note: 'Commercial Kitchen Cylinder & Power', amount: 2450, date: '2026-11-17' },
+          { id: 'EXP-502', category: 'Packaging', note: 'Biryani Containers & Carry Bags', amount: 1180, date: '2026-11-17' }
+        ],
+        customers: [
+          { id: 'CUS-1', name: 'Ananya Sen', phone: '9830044556', visits: 14, spend: 9420 },
+          { id: 'CUS-2', name: 'Rohan Das', phone: '9830011223', visits: 9, spend: 6150 },
+          { id: 'CUS-3', name: 'Priya Saha', phone: '9007788991', visits: 6, spend: 4880 }
+        ],
+        staff: [
+          { id: 'STF-01', name: 'Subhajit Mondal', role: 'Owner / Admin', pin: '1234', shift: 'Full Day', active: true, canPos: true, canKot: true, canInventory: true, canReports: true },
+          { id: 'STF-02', name: 'Dipak Shaw', role: 'Head Chef (KOT)', pin: '2222', shift: 'Morning - Night', active: true, canPos: false, canKot: true, canInventory: true, canReports: false },
+          { id: 'STF-03', name: 'Riya Chatterjee', role: 'Cashier & POS', pin: '3333', shift: '11 AM - 11 PM', active: true, canPos: true, canKot: true, canInventory: false, canReports: false },
+          { id: 'STF-04', name: 'Suman Halder', role: 'Captain / Waiter', pin: '4444', shift: 'Evening Shift', active: true, canPos: true, canKot: true, canInventory: false, canReports: false }
+        ],
+        settings: {
+          cafeName: 'MS CAFE & RESTAURANT',
+          sinceYear: '2024',
+          gstin: '19AABCM4821K1Z5',
+          taxPercent: 0,
+          paperWidth: '58mm',
+          stationName: 'PC-1 (Counter)',
+          simulateOffline: false,
+          firebaseDbUrl: '',
+          firebaseRoom: 'MSCafe2026',
+          lastBackupLabel: 'Today 10:45 AM',
+          lastSyncTime: 'Just now',
+          btPrinter: {
+            model: 'SC588',
+            deviceNameFilter: 'SC588',
+            currencyPrefix: 'Rs.',
+            autoConnect: true,
+            feedLines: 3,
+            copies: 1
+          }
+        },
+        offlineQueue: []
+      };
+    }
+
+    let state = loadState();
+    let broadcastChannel = null;
+    let pendingDeleteOrderId = null;
+    let lastPrintedOrder = null;
+
+    const btSession = {
+      device: null,
+      characteristic: null,
+      connected: false,
+      deviceName: ''
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const base = createInitialState();
+          return {
+            ...base,
+            ...parsed,
+            authSession: { ...base.authSession, ...(parsed.authSession || {}) },
+            authCredentials: { ...base.authCredentials, ...(parsed.authCredentials || {}) },
+            tableOrders: { ...base.tableOrders, ...(parsed.tableOrders || {}) },
+            metrics: { ...base.metrics, ...(parsed.metrics || {}) },
+            hourlySalesToday: { ...base.hourlySalesToday, ...(parsed.hourlySalesToday || {}) },
+            settings: {
+              ...base.settings,
+              ...(parsed.settings || {}),
+              btPrinter: { ...base.settings.btPrinter, ...((parsed.settings && parsed.settings.btPrinter) || {}) }
+            }
+          };
+        }
+      } catch (err) {
+        console.warn('State load fallback:', err);
+      }
+      return createInitialState();
+    }
+
+    function saveState(pushRemote = true) {
+      state.updatedAt = Date.now();
+      state.settings.lastSyncTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.warn('Storage error:', err);
+      }
+      if (broadcastChannel) {
+        try {
+          broadcastChannel.postMessage({ type: 'STATE_UPDATE', payload: state });
+        } catch (err) {}
+      }
+      if (pushRemote && state.settings.firebaseDbUrl && !state.settings.simulateOffline) {
+        pushToFirebase(state).catch(() => {});
+      }
+      updateSyncIndicators();
+    }
+
+    function formatINR(num) {
+      const val = Math.round(Number(num) || 0);
+      return '₹' + val.toLocaleString('en-IN');
+    }
+
+    function isAdminRole() {
+      return state.authSession && state.authSession.role === 'Admin';
+    }
+
+    function getAdminPasswordValue() {
+      return state.authCredentials.adminPassword || 'admin123';
+    }
+
+    function getStaffPasswordValue() {
+      return state.authCredentials.staffPassword || 'staff123';
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-banner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+
+    function getComputedMetrics() {
+      const m = state.metrics;
+      return {
+        totalSales: m.baseSales + m.extraSales,
+        totalOrders: m.baseOrders + m.extraOrders,
+        dineIn: m.baseDineIn + m.extraDineIn,
+        takeaway: m.baseTakeaway + m.extraTakeaway,
+        delivery: m.baseDelivery + m.extraDelivery,
+        profit: m.baseProfit + m.extraProfit,
+        kotCount: state.orders.filter(o => o.status === 'In Kitchen' || o.status === 'Preparing').length
+      };
+    }
+
+    function initSyncChannel() {
+      if ('BroadcastChannel' in window) {
+        broadcastChannel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+        broadcastChannel.onmessage = (event) => {
+          if (event.data && event.data.type === 'STATE_UPDATE' && event.data.payload) {
+            if (event.data.payload.updatedAt > state.updatedAt) {
+              state = { ...createInitialState(), ...event.data.payload };
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              renderAll();
+            }
+          }
+        };
+      }
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY && e.newValue) {
+          const incoming = JSON.parse(e.newValue);
+          if (incoming.updatedAt > state.updatedAt) {
+            state = { ...createInitialState(), ...incoming };
+            renderAll();
+          }
+        }
+      });
+      if (state.settings.firebaseDbUrl) {
+        setInterval(() => {
+          if (!state.settings.simulateOffline) {
+            pullFromFirebase().catch(() => {});
+          }
+        }, 6000);
+      }
+    }
+
+    function getFirebaseEndpoint() {
+      const base = (state.settings.firebaseDbUrl || '').trim().replace(/\/+$/, '');
+      const room = (state.settings.firebaseRoom || 'MSCafe2026').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!base) return null;
+      return `${base}/pos_rooms/${room}.json`;
+    }
+
+    async function pushToFirebase(snapshot) {
+      const url = getFirebaseEndpoint();
+      if (!url) return;
+      await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(snapshot)
+      });
+    }
+
+    async function pullFromFirebase() {
+      const url = getFirebaseEndpoint();
+      if (!url) return;
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const remote = await res.json();
+      if (remote && remote.updatedAt && remote.updatedAt > state.updatedAt) {
+        state = { ...createInitialState(), ...remote };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        renderAll();
+      }
+    }
+
+    function updateSyncIndicators() {
+      const offline = !!state.settings.simulateOffline;
+      const hasFirebase = !!(state.settings.firebaseDbUrl && state.settings.firebaseDbUrl.trim());
+      const dotClass = offline ? 'bg-amber-400' : 'bg-emerald-400';
+      const label = offline
+        ? `Offline Mode (${state.offlineQueue.length} queued)`
+        : hasFirebase
+          ? 'Online (Firebase Live Sync)'
+          : 'Online (Cloud Sync)';
+
+      const fDot = document.getElementById('footer-sync-dot');
+      const fLbl = document.getElementById('footer-sync-label');
+      const sDot = document.getElementById('sidebar-sync-dot');
+      const sSub = document.getElementById('sidebar-sync-sub');
+      const bLbl = document.getElementById('footer-backup-label');
+
+      if (fDot) fDot.className = `w-2.5 h-2.5 rounded-full inline-block ${dotClass}`;
+      if (fLbl) fLbl.textContent = label;
+      if (sDot) sDot.className = `w-2.5 h-2.5 rounded-full ${dotClass}`;
+      if (sSub) sSub.textContent = `${state.settings.stationName || 'PC-1'} • ${state.settings.lastSyncTime || 'Synced'}`;
+      if (bLbl) bLbl.textContent = `Backup: ${state.settings.lastBackupLabel || 'Today 10:45 AM'}`;
+    }
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    function renderNavIcon(iconName) {
+      const map = {
+        home: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M4 10v10h6v-6h4v6h6V10" />',
+        cart: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 9m12-9l2 9M9 21a1 1 0 100-2 1 1 0 000 2zm8 0a1 1 0 100-2 1 1 0 000 2z" />',
+        table: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M9 10v10m6-10v10M4 20h16" />',
+        flame: '<path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />',
+        bag: '<path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />',
+        menu: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m5-2a9 9 0 11-18 0 9 9 0 0118 0z" />',
+        box: '<path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />',
+        purchase: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />',
+        wallet: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />',
+        chart: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />',
+        users: '<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />',
+        shield: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />',
+        gear: '<path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />'
+      };
+      return `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">${map[iconName] || map.home}</svg>`;
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebar-nav');
+      const metrics = getComputedMetrics();
+      nav.innerHTML = NAV_ITEMS.map(item => {
+        const active = state.activeView === item.id;
+        const badgeVal = item.badgeKey ? metrics[item.badgeKey] : 0;
+        return `
+          <button
+            onclick="navigateTo('${item.id}')"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl transition text-left ${active ? 'nav-active font-bold text-white' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'}"
+          >
+            <span class="flex items-center gap-2.5 min-w-0">
+              ${renderNavIcon(item.icon)}
+              <span class="truncate">${item.label}</span>
+            </span>
+            ${badgeVal > 0 ? `<span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-rose-500 text-white">${badgeVal}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderHeaderAndStatus() {
+      const currentNav = NAV_ITEMS.find(n => n.id === state.activeView);
+      document.getElementById('page-title').textContent = currentNav ? currentNav.label : 'Dashboard';
+      document.getElementById('brand-name-display').textContent = state.settings.cafeName || 'MS CAFE & RESTAURANT';
+      document.getElementById('brand-since-display').textContent = `Since ${state.settings.sinceYear || '2024'}`;
+      document.getElementById('header-date-input').value = state.selectedDate || '2026-11-17';
+      document.getElementById('header-branch-select').value = state.branch || 'MS Cafe (Main Branch)';
+
+      const sess = state.authSession || { role: 'Admin', userName: 'Admin', title: 'Owner' };
+      document.getElementById('header-user-name').textContent = sess.userName || 'Admin';
+      document.getElementById('header-user-role').textContent = `${sess.role} (${sess.title || 'Owner'})`;
+      const avatarEl = document.getElementById('header-user-avatar');
+      avatarEl.textContent = sess.role === 'Admin' ? 'AD' : (sess.userName || 'ST').slice(0, 2).toUpperCase();
+
+      updateSyncIndicators();
+    }
+
+    function navigateTo(viewId) {
+      state.activeView = viewId;
+      saveState(false);
+      toggleMobileSidebar(false);
+      renderAll();
+    }
+
+    function handleDateChange(val) {
+      state.selectedDate = val;
+      saveState(true);
+      showToast(`Date set to ${val}`);
+    }
+
+    function handleBranchChange(val) {
+      state.branch = val;
+      saveState(true);
+      showToast(`Switched to ${val}`);
+    }
+
+    function setChartRange(range) {
+      state.chartRange = range;
+      saveState(false);
+      renderAll();
+    }
+
+    function handleDashboardTableClick(tableId) {
+      state.posOrderType = 'Dine In';
+      loadTableOrderIntoPos(tableId);
+      state.activeView = 'pos';
+      saveState(true);
+      renderAll();
+      const loaded = state.tableOrders[tableId];
+      showToast(loaded ? `${tableId} order loaded (${loaded.items.length} items, Occupied)` : `${tableId} selected for Dine In`);
+    }
+
+    function loadTableOrderIntoPos(tableId) {
+      state.posTableId = tableId;
+      const existing = state.tableOrders[tableId];
+      if (existing && Array.isArray(existing.items)) {
+        state.cart = existing.items.map(i => ({ ...i }));
+        state.posCustomerName = existing.customerName || '';
+        state.posCustomerPhone = existing.customerPhone || '';
+        state.posPaymentMethod = existing.paymentMethod || 'Cash';
+      } else {
+        state.cart = [];
+        state.posCustomerName = '';
+        state.posCustomerPhone = '';
+      }
+    }
+
+    function persistCurrentCartToTableIfDineIn() {
+      if (state.posOrderType !== 'Dine In' || !state.posTableId) return;
+      const tbl = state.tables.find(t => t.id === state.posTableId);
+      if (state.cart.length > 0) {
+        const prev = state.tableOrders[state.posTableId] || {};
+        const subtotal = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+        const gst = Math.round((subtotal * (Number(state.settings.taxPercent) || 0)) / 100);
+        state.tableOrders[state.posTableId] = {
+          orderId: prev.orderId || ('#' + (138 + state.metrics.extraOrders + 1)),
+          customerName: state.posCustomerName,
+          customerPhone: state.posCustomerPhone,
+          paymentMethod: state.posPaymentMethod,
+          startedAt: prev.startedAt || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          items: state.cart.map(i => ({ ...i }))
+        };
+        if (tbl) {
+          tbl.status = 'Occupied';
+          tbl.elapsedMin = tbl.elapsedMin || 5;
+          tbl.guest = state.posCustomerName || tbl.guest || 'Dine-In Guest';
+          tbl.amount = subtotal + gst;
+        }
+      } else {
+        delete state.tableOrders[state.posTableId];
+        if (tbl && tbl.status === 'Occupied') {
+          tbl.status = 'Available';
+          tbl.elapsedMin = 0;
+          tbl.amount = 0;
+        }
+      }
+    }
+
+    function quickStartOrder(orderType) {
+      state.posOrderType = orderType;
+      if (orderType === 'Dine In') {
+        loadTableOrderIntoPos(state.posTableId || 'T1');
+      }
+      state.activeView = 'pos';
+      saveState(true);
+      renderAll();
+    }
+
+    function renderSalesOverviewSvg() {
+      const m = getComputedMetrics();
+      const baseVals = [...state.hourlySalesToday.values];
+      baseVals[baseVals.length - 2] = m.totalSales;
+
+      let labels = state.hourlySalesToday.labels;
+      let values = baseVals;
+
+      if (state.chartRange === 'Weekly') {
+        labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        values = [28400, 31900, 29800, 35600, 42560, 51200, 46800];
+      } else if (state.chartRange === 'Monthly') {
+        labels = ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4'];
+        values = [195000, 224000, 248500, 261400];
+      }
+
+      const maxVal = Math.max(50000, ...values);
+      const width = 560;
+      const height = 215;
+      const padL = 44;
+      const padR = 16;
+      const padT = 18;
+      const padB = 28;
+      const plotW = width - padL - padR;
+      const plotH = height - padT - padB;
+
+      const pts = values.map((v, idx) => {
+        const x = padL + (idx / Math.max(1, values.length - 1)) * plotW;
+        const y = padT + plotH - (v / maxVal) * plotH;
+        return { x, y, v, label: labels[idx] };
+      });
+
+      const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+      const yTicks = [0, 0.25, 0.5, 0.75, 1].map(ratio => {
+        const val = Math.round(maxVal * ratio);
+        const y = padT + plotH - ratio * plotH;
+        const lbl = val >= 1000 ? `${Math.round(val / 1000)}K` : `${val}`;
+        return `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${width - padR}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-dasharray="3 3" stroke-width="1" />
+          <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" fill="#94a3b8" font-size="10" text-anchor="end">${lbl}</text>
+        `;
+      }).join('');
+
+      const xTicks = pts.map((p, idx) => {
+        if (state.chartRange === 'Today' && idx % 2 === 1) return '';
+        return `<text x="${p.x.toFixed(1)}" y="${height - 8}" fill="#94a3b8" font-size="10" text-anchor="middle">${p.label}</text>`;
+      }).join('');
+
+      const dots = pts.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="#fbbf24" stroke="#0f172a" stroke-width="1.5" />`).join('');
+
+      return `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-52 overflow-visible">
+          <defs>
+            <linearGradient id="msGoldArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.38" />
+              <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${yTicks}
+          <path d="${areaPath}" fill="url(#msGoldArea)" />
+          <path d="${linePath}" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          ${dots}
+          ${xTicks}
+        </svg>
+      `;
+    }
+
+    function renderOrderStatusBadge(status) {
+      const cls = {
+        'In Kitchen': 'bg-sky-500/20 text-sky-300 border-sky-400/40',
+        'Preparing': 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+        'Ready': 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+        'Completed': 'bg-slate-700/70 text-slate-300 border-slate-600'
+      }[status] || 'bg-slate-700 text-slate-200 border-slate-600';
+      return `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold border whitespace-nowrap ${cls}">${status}</span>`;
+    }
+
+    function renderOrderTypeIcon(type) {
+      if (type === 'Delivery') {
+        return `<svg class="w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" /></svg>`;
+      }
+      if (type === 'Takeaway') {
+        return `<svg class="w-3.5 h-3.5 text-purple-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>`;
+      }
+      return `<svg class="w-3.5 h-3.5 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>`;
+    }
+
+    function renderDashboardView() {
+      const m = getComputedMetrics();
+      const recent = state.orders.slice(0, 5);
+
+      return `
+        <!-- Top 6 KPI Cards -->
+        <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div class="kpi-emerald rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
+            <div class="flex items-center justify-between text-xs font-semibold text-emerald-100/90">
+              <span>Total Sales</span>
+              <span class="w-6 h-6 rounded-lg bg-emerald-400/20 flex items-center justify-center font-extrabold text-emerald-300">₹</span>
+            </div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${formatINR(m.totalSales)}</div>
+            <div class="text-[11px] font-bold text-emerald-300">▲ +12.5%</div>
+          </div>
+
+          <div class="kpi-blue rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
+            <div class="flex items-center justify-between text-xs font-semibold text-blue-100/90">
+              <span>Total Orders</span>
+              <span class="w-6 h-6 rounded-lg bg-blue-400/20 flex items-center justify-center text-blue-200 font-bold">#</span>
+            </div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.totalOrders}</div>
+            <div class="text-[11px] font-bold text-emerald-300">▲ +16%</div>
+          </div>
+
+          <div class="kpi-amber rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
+            <div class="flex items-center justify-between text-xs font-semibold text-amber-100/90">
+              <span>Dine In Orders</span>
+              <span class="w-6 h-6 rounded-lg bg-amber-400/20 flex items-center justify-center text-amber-200 text-xs font-bold">DI</span>
+            </div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.dineIn}</div>
+            <div class="text-[11px] text-amber-200/80">Tables T1–T10</div>
+          </div>
+
+          <div class="kpi-purple rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
+            <div class="flex items-center justify-between text-xs font-semibold text-purple-100/90">
+              <span>Takeaway</span>
+              <span class="w-6 h-6 rounded-lg bg-purple-400/20 flex items-center justify-center text-purple-200 text-xs font-bold">TK</span>
+            </div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.takeaway}</div>
+            <div class="text-[11px] text-purple-200/80">Counter Pickup</div>
+          </div>
+
+          <div class="kpi-rose rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
+            <div class="flex items-center justify-between text-xs font-semibold text-rose-100/90">
+              <span>Delivery</span>
+              <span class="w-6 h-6 rounded-lg bg-rose-400/20 flex items-center justify-center text-rose-200 text-xs font-bold">DL</span>
+            </div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.delivery}</div>
+            <div class="text-[11px] text-rose-200/80">Doorstep Orders</div>
+          </div>
+
+          <div class="kpi-mint rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
+            <div class="flex items-center justify-between text-xs font-semibold text-emerald-100/90">
+              <span>Today's Profit</span>
+              <span class="w-6 h-6 rounded-lg bg-emerald-400/20 flex items-center justify-center text-emerald-300 font-bold">₹</span>
+            </div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${formatINR(m.profit)}</div>
+            <div class="text-[11px] text-emerald-300">Net Margin</div>
+          </div>
+        </section>
+
+        <!-- Middle Row: Sales Overview Chart + Table Status (10 Tables) -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div class="xl:col-span-7 card-surface p-4 flex flex-col justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <h2 class="text-base font-bold text-white">Sales Overview</h2>
+              <div class="inline-flex rounded-xl bg-[#0a101d] p-1 border border-slate-800 text-xs">
+                ${['Today', 'Weekly', 'Monthly'].map(r => `
+                  <button
+                    onclick="setChartRange('${r}')"
+                    class="px-3 py-1 rounded-lg font-semibold transition ${state.chartRange === r ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-white'}"
+                  >
+                    ${r}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="pt-1">
+              ${renderSalesOverviewSvg()}
+            </div>
+          </div>
+
+          <div class="xl:col-span-5 card-surface p-4 flex flex-col justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 class="text-base font-bold text-white">Table Status <span class="text-xs font-normal text-slate-400">(10 Tables)</span></h2>
+              <div class="flex items-center gap-3 text-[11px] text-slate-300">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Available</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-400"></span>Occupied</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Reserved</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-5 gap-2">
+              ${state.tables.map(t => {
+                const styleClass = t.status === 'Occupied'
+                  ? 'tbl-occupied'
+                  : t.status === 'Reserved'
+                    ? 'tbl-reserved'
+                    : 'tbl-available';
+                const subText = t.status === 'Occupied'
+                  ? `${t.elapsedMin || 15} min`
+                  : t.status === 'Reserved'
+                    ? (t.guest || '7:00 PM')
+                    : '';
+                return `
+                  <button
+                    onclick="handleDashboardTableClick('${t.id}')"
+                    class="${styleClass} rounded-xl p-2 text-center hover:brightness-110 transition flex flex-col items-center justify-center min-h-[68px]"
+                    title="${t.id} - ${t.status}"
+                  >
+                    <span class="text-sm font-extrabold text-white">${t.id}</span>
+                    <span class="text-[11px] font-semibold ${t.status === 'Occupied' ? 'text-rose-200' : t.status === 'Reserved' ? 'text-amber-200' : 'text-emerald-200'}">${t.status}</span>
+                    ${subText ? `<span class="text-[10px] text-slate-300/80 mt-0.5">${subText}</span>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </section>
+
+        <!-- Third Row: 6 Quick Action Tiles + Recent Orders Table -->
+        <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div class="xl:col-span-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <button
+              onclick="quickStartOrder('Dine In')"
+              class="action-red rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"
+            >
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 9m12-9l2 9" />
+              </svg>
+              <span class="text-sm font-extrabold">New Order</span>
+              <span class="text-[11px] text-red-100">(F2)</span>
+            </button>
+
+            <button
+              onclick="navigateTo('tables')"
+              class="action-purple rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"
+            >
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M9 10v10m6-10v10M4 20h16" />
+              </svg>
+              <span class="text-sm font-extrabold">Table Order</span>
+            </button>
+
+            <button
+              onclick="quickStartOrder('Takeaway')"
+              class="action-orange rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"
+            >
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+              </svg>
+              <span class="text-sm font-extrabold">Takeaway</span>
+            </button>
+
+            <button
+              onclick="quickStartOrder('Delivery')"
+              class="action-sky rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"
+            >
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1" />
+              </svg>
+              <span class="text-sm font-extrabold">Delivery</span>
+            </button>
+
+            <button
+              onclick="navigateTo('kot')"
+              class="action-green rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"
+            >
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+              </svg>
+              <span class="text-sm font-extrabold">KOT / Kitchen</span>
+            </button>
+
+            <button
+              onclick="openPrintBillForOrder(state.orders[0])"
+              class="action-teal rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"
+            >
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              <span class="text-sm font-extrabold">Print Bill</span>
+              <span class="text-[11px] text-sky-100">(F8)</span>
+            </button>
+          </div>
+
+          <div class="xl:col-span-6 card-surface p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-base font-bold text-white flex items-center gap-2">
+                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" />
+                </svg>
+                <span>Recent Orders</span>
+              </h2>
+              <button onclick="navigateTo('orders')" class="text-xs font-semibold text-amber-400 hover:underline">All Orders →</button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400">
+                    <th class="py-2 pr-2">#</th>
+                    <th class="py-2 px-2">Type</th>
+                    <th class="py-2 px-2">Table</th>
+                    <th class="py-2 px-2">Amount</th>
+                    <th class="py-2 pl-2 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70">
+                  ${recent.map(o => `
+                    <tr onclick="openPrintBillForOrderById('${o.id}')" class="hover:bg-slate-800/50 cursor-pointer">
+                      <td class="py-2 pr-2 font-bold text-slate-200">${o.id}</td>
+                      <td class="py-2 px-2">
+                        <span class="inline-flex items-center gap-1.5 text-slate-200 whitespace-nowrap">
+                          ${renderOrderTypeIcon(o.type)}
+                          <span>${o.type}</span>
+                        </span>
+                      </td>
+                      <td class="py-2 px-2 text-slate-400">${o.table}</td>
+                      <td class="py-2 px-2 font-bold text-white whitespace-nowrap">${formatINR(o.amount)}</td>
+                      <td class="py-2 pl-2 text-right">${renderOrderStatusBadge(o.status)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bottom Row: 8 Menu Categories -->
+        <section class="card-surface p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-white">Menu Categories</h2>
+            <button onclick="navigateTo('menu')" class="text-xs font-semibold text-slate-300 hover:text-amber-400">View All →</button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+            ${CATEGORIES.map(cat => `
+              <button
+                onclick="openCategoryInPos('${cat.id}')"
+                class="cat-card text-left group"
+              >
+                <img
+                  src="${cat.img}"
+                  alt="${cat.label}"
+                  onerror="this.onerror=null;this.src='https://placehold.co/320x180/1e293b/fbbf24?text=MS+Cafe';"
+                />
+                <div class="cat-overlay">
+                  <span class="text-xs font-bold text-white leading-tight group-hover:text-amber-300">${cat.label}</span>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function openCategoryInPos(catId) {
+      state.selectedCategory = catId;
+      state.activeView = 'pos';
+      saveState(false);
+      renderAll();
+    }
+
+    function renderPosView() {
+      const filteredMenu = state.menu.filter(item => {
+        if (!item.available) return false;
+        if (state.selectedCategory === 'All') return true;
+        return item.category === state.selectedCategory;
+      });
+
+      const subtotal = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const gst = Math.round((subtotal * (Number(state.settings.taxPercent) || 0)) / 100);
+      const grandTotal = subtotal + gst;
+      const activeTableOrder = state.posOrderType === 'Dine In' ? state.tableOrders[state.posTableId] : null;
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Menu Catalog -->
+          <div class="lg:col-span-7 card-surface p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-white">Menu Items</h2>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  onclick="setPosCategory('All')"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.selectedCategory === 'All' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'}"
+                >
+                  All
+                </button>
+                ${CATEGORIES.map(c => `
+                  <button
+                    onclick="setPosCategory('${c.id}')"
+                    class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.selectedCategory === c.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'}"
+                  >
+                    ${c.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[62vh] overflow-y-auto pr-1">
+              ${filteredMenu.map(item => `
+                <button
+                  onclick="addToCart('${item.id}')"
+                  class="card-elevated p-3 text-left hover:border-amber-400 transition flex flex-col justify-between gap-2"
+                >
+                  <div>
+                    <div class="text-[11px] text-amber-400 font-medium">${item.category}</div>
+                    <div class="text-xs sm:text-sm font-bold text-white mt-0.5">${item.name}</div>
+                  </div>
+                  <div class="flex items-center justify-between pt-1">
+                    <span class="text-sm font-extrabold text-emerald-400">${formatINR(item.price)}</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[11px] font-bold">+ Add</span>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Order Ticket & Cart -->
+          <div class="lg:col-span-5 card-surface p-4 flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-bold text-white">Current Order</h2>
+                  ${activeTableOrder ? `<div class="text-[11px] text-rose-300 font-semibold">${state.posTableId} Loaded • Occupied (${activeTableOrder.orderId || 'Active'})</div>` : ''}
+                </div>
+                <button onclick="clearCart()" class="text-xs text-rose-400 hover:underline">Clear</button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                ${['Dine In', 'Takeaway', 'Delivery'].map(type => `
+                  <button
+                    onclick="setPosOrderType('${type}')"
+                    class="py-2 rounded-xl text-xs font-bold border transition ${state.posOrderType === type ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-800 text-slate-300 border-slate-700'}"
+                  >
+                    ${type}
+                  </button>
+                `).join('')}
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                ${state.posOrderType === 'Dine In' ? `
+                  <div>
+                    <label class="text-slate-400 block mb-1">Table (Persistent Load)</label>
+                    <select onchange="handlePosTableSelectChange(this.value)" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+                      ${state.tables.map(t => `<option value="${t.id}" ${state.posTableId === t.id ? 'selected' : ''}>${t.id} (${t.status})</option>`).join('')}
+                    </select>
+                  </div>
+                ` : ''}
+                <div>
+                  <label class="text-slate-400 block mb-1">Payment Mode</label>
+                  <select onchange="state.posPaymentMethod = this.value; persistCurrentCartToTableIfDineIn(); saveState(false);" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+                    ${['Cash', 'UPI', 'Card'].map(p => `<option value="${p}" ${state.posPaymentMethod === p ? 'selected' : ''}>${p}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="text-slate-400 block mb-1">Customer Phone</label>
+                  <input
+                    type="tel"
+                    value="${state.posCustomerPhone}"
+                    oninput="state.posCustomerPhone = this.value; persistCurrentCartToTableIfDineIn(); saveState(false);"
+                    placeholder="98300XXXXX"
+                    class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label class="text-slate-400 block mb-1">Customer Name</label>
+                  <input
+                    type="text"
+                    value="${state.posCustomerName}"
+                    oninput="state.posCustomerName = this.value; persistCurrentCartToTableIfDineIn(); saveState(false);"
+                    placeholder="Guest Name"
+                    class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white"
+                  />
+                </div>
+              </div>
+
+              <div class="divide-y divide-slate-800 border border-slate-800 rounded-xl bg-[#090f1c] max-h-56 overflow-y-auto">
+                ${state.cart.length === 0 ? `
+                  <div class="p-6 text-center text-xs text-slate-400">Cart is empty. Tap any menu item to add.</div>
+                ` : state.cart.map((c, idx) => `
+                  <div class="p-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <div class="font-bold text-white truncate">${c.name}</div>
+                      <div class="text-slate-400">${formatINR(c.price)} each</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button onclick="updateCartQty(${idx}, -1)" class="w-6 h-6 rounded bg-slate-800 text-white font-bold">-</button>
+                      <span class="w-5 text-center font-bold">${c.qty}</span>
+                      <button onclick="updateCartQty(${idx}, 1)" class="w-6 h-6 rounded bg-slate-800 text-white font-bold">+</button>
+                      <span class="w-16 text-right font-extrabold text-amber-300">${formatINR(c.price * c.qty)}</span>
+                      <button onclick="removeCartItem(${idx})" class="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 font-bold text-[11px]" title="Remove Item">✕</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="space-y-3 pt-3 border-t border-slate-800 text-xs">
+              <div class="flex justify-between text-slate-300">
+                <span>Subtotal</span>
+                <span>${formatINR(subtotal)}</span>
+              </div>
+              <div class="flex justify-between text-slate-300">
+                <span>GST (${state.settings.taxPercent || 0}%)</span>
+                <span>${formatINR(gst)}</span>
+              </div>
+              <div class="flex justify-between text-base font-extrabold text-amber-400">
+                <span>Grand Total</span>
+                <span>${formatINR(grandTotal)}</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  onclick="submitPosOrder('In Kitchen')"
+                  class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs"
+                >
+                  Send KOT to Kitchen
+                </button>
+                <button
+                  onclick="submitPosOrder('Completed')"
+                  class="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs"
+                >
+                  Settle &amp; Print Bill (F8)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function handlePosTableSelectChange(tableId) {
+      loadTableOrderIntoPos(tableId);
+      saveState(true);
+      renderAll();
+    }
+
+    function setPosCategory(cat) {
+      state.selectedCategory = cat;
+      saveState(false);
+      renderAll();
+    }
+
+    function setPosOrderType(type) {
+      state.posOrderType = type;
+      if (type === 'Dine In') {
+        loadTableOrderIntoPos(state.posTableId || 'T1');
+      }
+      saveState(false);
+      renderAll();
+    }
+
+    function addToCart(menuId) {
+      const item = state.menu.find(m => m.id === menuId);
+      if (!item) return;
+      const existing = state.cart.find(c => c.menuId === menuId);
+      if (existing) existing.qty += 1;
+      else state.cart.push({ menuId: item.id, name: item.name, price: item.price, qty: 1 });
+      persistCurrentCartToTableIfDineIn();
+      saveState(true);
+      renderAll();
+    }
+
+    function updateCartQty(idx, delta) {
+      const entry = state.cart[idx];
+      if (!entry) return;
+      entry.qty += delta;
+      if (entry.qty <= 0) state.cart.splice(idx, 1);
+      persistCurrentCartToTableIfDineIn();
+      saveState(true);
+      renderAll();
+    }
+
+    function removeCartItem(idx) {
+      if (idx < 0 || idx >= state.cart.length) return;
+      const removed = state.cart[idx];
+      state.cart.splice(idx, 1);
+      persistCurrentCartToTableIfDineIn();
+      saveState(true);
+      renderAll();
+      if (removed) showToast(`Removed ${removed.name}`);
+    }
+
+    function clearCart() {
+      state.cart = [];
+      persistCurrentCartToTableIfDineIn();
+      saveState(true);
+      renderAll();
+    }
+
+    function submitPosOrder(initialStatus) {
+      if (state.cart.length === 0) {
+        showToast('Add items to cart first');
+        return;
+      }
+
+      const subtotal = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const gst = Math.round((subtotal * (Number(state.settings.taxPercent) || 0)) / 100);
+      const total = subtotal + gst;
+      const estProfit = Math.round(total * 0.26);
+
+      const activeTblOrder = state.posOrderType === 'Dine In' ? state.tableOrders[state.posTableId] : null;
+      const nextNum = 138 + state.metrics.extraOrders + 1;
+      const orderId = (activeTblOrder && activeTblOrder.orderId) ? activeTblOrder.orderId : ('#' + nextNum);
+      const itemsText = state.cart.map(c => `${c.name} x${c.qty}`).join(', ');
+      const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const tableLabel = state.posOrderType === 'Dine In' ? state.posTableId : '-';
+
+      const newOrder = {
+        id: orderId,
+        type: state.posOrderType,
+        table: tableLabel,
+        items: itemsText,
+        amount: total,
+        status: initialStatus,
+        payment: initialStatus === 'Completed' ? state.posPaymentMethod : 'Unpaid',
+        time: timeNow
+      };
+
+      const existingIdx = state.orders.findIndex(o => o.id === orderId);
+      if (existingIdx >= 0) {
+        const prevAmt = state.orders[existingIdx].amount || 0;
+        state.orders[existingIdx] = newOrder;
+        state.metrics.extraSales += (total - prevAmt);
+        state.metrics.extraProfit += Math.round((total - prevAmt) * 0.26);
+      } else {
+        state.orders.unshift(newOrder);
+        state.metrics.extraSales += total;
+        state.metrics.extraOrders += 1;
+        state.metrics.extraProfit += estProfit;
+        if (state.posOrderType === 'Dine In') state.metrics.extraDineIn += 1;
+        else if (state.posOrderType === 'Takeaway') state.metrics.extraTakeaway += 1;
+        else state.metrics.extraDelivery += 1;
+      }
+
+      if (state.posOrderType === 'Dine In') {
+        const tbl = state.tables.find(t => t.id === state.posTableId);
+        if (initialStatus === 'Completed') {
+          delete state.tableOrders[state.posTableId];
+          if (tbl) {
+            tbl.status = 'Available';
+            tbl.elapsedMin = 0;
+            tbl.amount = 0;
+            tbl.guest = '';
+          }
+        } else {
+          state.tableOrders[state.posTableId] = {
+            orderId,
+            customerName: state.posCustomerName,
+            customerPhone: state.posCustomerPhone,
+            paymentMethod: state.posPaymentMethod,
+            startedAt: (activeTblOrder && activeTblOrder.startedAt) || timeNow,
+            items: state.cart.map(i => ({ ...i }))
+          };
+          if (tbl) {
+            tbl.status = 'Occupied';
+            tbl.elapsedMin = tbl.elapsedMin || 1;
+            tbl.guest = state.posCustomerName || tbl.guest || 'Dine-In Guest';
+            tbl.amount = total;
+          }
+        }
+      }
+
+      if (state.settings.simulateOffline) {
+        state.offlineQueue.push(newOrder);
+      }
+
+      saveState(true);
+      renderAll();
+      showToast(`Order ${orderId} ${initialStatus === 'Completed' ? 'settled' : 'saved'} (${formatINR(total)})`);
+
+      if (initialStatus === 'Completed') {
+        openPrintBillForOrder(newOrder);
+      }
+    }
+
+    function renderTablesView() {
+      return `
+        <div class="card-surface p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">Table Management (10 Tables)</h2>
+              <p class="text-xs text-slate-400">Tap "Load Order in POS" to add/remove items on an occupied table, or cycle status.</p>
+            </div>
+            <button onclick="quickStartOrder('Dine In')" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">+ Open POS</button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            ${state.tables.map(t => {
+              const cls = t.status === 'Occupied' ? 'tbl-occupied' : t.status === 'Reserved' ? 'tbl-reserved' : 'tbl-available';
+              const activeOrd = state.tableOrders[t.id];
+              return `
+                <div class="${cls} rounded-2xl p-3.5 flex flex-col justify-between gap-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-lg font-extrabold text-white">${t.id}</span>
+                    <span class="text-xs font-bold">${t.status}</span>
+                  </div>
+                  <div class="text-xs text-slate-200/90 space-y-0.5">
+                    <div>${t.guest || (activeOrd ? 'Active Order' : 'Ready for Guests')}</div>
+                    <div class="font-bold text-amber-300">${t.amount ? formatINR(t.amount) : '₹0'}</div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-1.5 pt-1">
+                    <button onclick="handleDashboardTableClick('${t.id}')" class="py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-extrabold">
+                      POS Order
+                    </button>
+                    <button onclick="cycleTableStatus('${t.id}')" class="py-1.5 rounded-lg bg-black/35 hover:bg-black/55 text-white text-[11px] font-semibold border border-white/15">
+                      Status
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function cycleTableStatus(id) {
+      const t = state.tables.find(x => x.id === id);
+      if (!t) return;
+      const order = ['Available', 'Occupied', 'Reserved'];
+      t.status = order[(order.indexOf(t.status) + 1) % order.length];
+      if (t.status === 'Available') {
+        t.elapsedMin = 0;
+        t.amount = 0;
+        t.guest = '';
+        delete state.tableOrders[id];
+      } else if (!t.elapsedMin) {
+        t.elapsedMin = 10;
+      }
+      saveState(true);
+      renderAll();
+    }
+
+    function renderKotView() {
+      const kotOrders = state.orders.filter(o => o.status !== 'Completed');
+      return `
+        <div class="card-surface p-4 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-white">KOT / Kitchen Display</h2>
+              <p class="text-xs text-slate-400">Tap stage button to advance kitchen preparation</p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold">${kotOrders.length} Active Tickets</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${kotOrders.length === 0 ? `<div class="text-xs text-slate-400 p-4">No pending kitchen tickets.</div>` : kotOrders.map(o => `
+              <div class="card-elevated p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-extrabold text-amber-400">${o.id} • ${o.type} ${o.table !== '-' ? '(' + o.table + ')' : ''}</span>
+                  <span class="text-[11px] text-slate-400">${o.time}</span>
+                </div>
+                <div class="text-xs text-slate-200 font-medium">${o.items}</div>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+                  ${renderOrderStatusBadge(o.status)}
+                  <button onclick="cycleOrderStatus('${o.id}')" class="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 text-xs font-bold">
+                    Next Stage →
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function cycleOrderStatus(orderId) {
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      const stages = ['In Kitchen', 'Preparing', 'Ready', 'Completed'];
+      ord.status = stages[(stages.indexOf(ord.status) + 1) % stages.length];
+      if (ord.status === 'Completed' && ord.payment === 'Unpaid') {
+        ord.payment = 'Cash';
+      }
+      saveState(true);
+      renderAll();
+      showToast(`Order ${ord.id} → ${ord.status}`);
+    }
+
+    function renderOrdersView() {
+      return `
+        <div class="space-y-4">
+          <div class="card-surface p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-white">All Orders (${state.orders.length})</h2>
+                <p class="text-xs text-slate-400">Deleting a bill requires Admin password approval and logs an audit entry.</p>
+              </div>
+              <button onclick="quickStartOrder('Dine In')" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">+ New Order</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400">
+                    <th class="py-2 pr-3">Order #</th>
+                    <th class="py-2 px-3">Type</th>
+                    <th class="py-2 px-3">Table</th>
+                    <th class="py-2 px-3">Items</th>
+                    <th class="py-2 px-3">Time</th>
+                    <th class="py-2 px-3">Amount</th>
+                    <th class="py-2 px-3">Status</th>
+                    <th class="py-2 pl-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70">
+                  ${state.orders.map(o => `
+                    <tr class="hover:bg-slate-800/40">
+                      <td class="py-2.5 pr-3 font-bold text-amber-300">${o.id}</td>
+                      <td class="py-2.5 px-3">${o.type}</td>
+                      <td class="py-2.5 px-3">${o.table}</td>
+                      <td class="py-2.5 px-3 text-slate-300 max-w-xs truncate">${o.items}</td>
+                      <td class="py-2.5 px-3 text-slate-400">${o.time}</td>
+                      <td class="py-2.5 px-3 font-bold text-white">${formatINR(o.amount)}</td>
+                      <td class="py-2.5 px-3">
+                        <button onclick="cycleOrderStatus('${o.id}')" class="px-2.5 py-1 rounded bg-slate-800 text-amber-300 font-semibold">${o.status}</button>
+                      </td>
+                      <td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1">
+                        <button onclick="openPrintBillForOrderById('${o.id}')" class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 font-semibold">Print</button>
+                        <button onclick="requestDeleteBill('${o.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-semibold">Delete</button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          ${state.billDeletionLogs.length > 0 ? `
+            <div class="card-surface p-4 space-y-2">
+              <h3 class="text-sm font-bold text-rose-300">Admin-Approved Bill Deletion Log (${state.billDeletionLogs.length})</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-slate-400">
+                      <th class="py-1.5 pr-3">Bill #</th>
+                      <th class="py-1.5 px-3">Amount</th>
+                      <th class="py-1.5 px-3">Requested By</th>
+                      <th class="py-1.5 px-3">Approved By</th>
+                      <th class="py-1.5 px-3">Reason</th>
+                      <th class="py-1.5 pl-3 text-right">Time</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/70">
+                    ${state.billDeletionLogs.map(log => `
+                      <tr>
+                        <td class="py-2 pr-3 font-bold text-rose-300">${log.orderId}</td>
+                        <td class="py-2 px-3">${formatINR(log.amount)}</td>
+                        <td class="py-2 px-3">${log.requestedBy}</td>
+                        <td class="py-2 px-3 text-emerald-300 font-semibold">${log.approvedBy}</td>
+                        <td class="py-2 px-3 text-slate-300">${log.reason}</td>
+                        <td class="py-2 pl-3 text-right text-slate-400">${log.timestamp}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function requestDeleteBill(orderId) {
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      pendingDeleteOrderId = orderId;
+      document.getElementById('delete-bill-summary').textContent = `Bill ${ord.id} (${ord.type}, ${formatINR(ord.amount)}) — Admin password required to delete.`;
+      document.getElementById('delete-approval-admin-pass').value = '';
+      document.getElementById('delete-approval-reason').value = '';
+      document.getElementById('bill-delete-approval-modal').classList.remove('hidden');
+    }
+
+    function closeBillDeleteModal() {
+      pendingDeleteOrderId = null;
+      document.getElementById('bill-delete-approval-modal').classList.add('hidden');
+    }
+
+    function confirmBillDeletionWithAdminApproval() {
+      if (!pendingDeleteOrderId) return;
+      const enteredPass = document.getElementById('delete-approval-admin-pass').value;
+      if (enteredPass !== getAdminPasswordValue()) {
+        showToast('Invalid Admin password — bill deletion blocked');
+        return;
+      }
+
+      const reason = document.getElementById('delete-approval-reason').value.trim() || 'Admin approved bill deletion';
+      const idx = state.orders.findIndex(o => o.id === pendingDeleteOrderId);
+      if (idx >= 0) {
+        const deleted = state.orders[idx];
+        state.orders.splice(idx, 1);
+        state.metrics.extraSales = Math.max(0, state.metrics.extraSales - (deleted.amount || 0));
+        state.metrics.extraProfit -= Math.round((deleted.amount || 0) * 0.26);
+
+        if (deleted.table && deleted.table !== '-' && state.tableOrders[deleted.table] && state.tableOrders[deleted.table].orderId === deleted.id) {
+          delete state.tableOrders[deleted.table];
+          const tbl = state.tables.find(t => t.id === deleted.table);
+          if (tbl) {
+            tbl.status = 'Available';
+            tbl.elapsedMin = 0;
+            tbl.amount = 0;
+          }
+        }
+
+        state.billDeletionLogs.unshift({
+          orderId: deleted.id,
+          amount: deleted.amount || 0,
+          requestedBy: `${state.authSession.userName} (${state.authSession.role})`,
+          approvedBy: 'Admin',
+          reason,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+
+        saveState(true);
+        renderAll();
+        showToast(`Bill ${deleted.id} deleted with Admin approval`);
+      }
+      closeBillDeleteModal();
+    }
+
+    function renderMenuView() {
+      return `
+        <div class="card-surface p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">Menu &amp; Price Management</h2>
+              <p class="text-xs text-slate-400">Add new menu items, edit exact ₹ rates, or remove dishes.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input id="new-menu-name" type="text" placeholder="Dish Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <select id="new-menu-cat" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">
+                ${CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join('')}
+              </select>
+              <input id="new-menu-price" type="number" placeholder="Rate ₹" class="w-24 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <button onclick="addMenuItem()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">+ Add Dish</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400">
+                  <th class="py-2 pr-3">Code</th>
+                  <th class="py-2 px-3">Dish Name</th>
+                  <th class="py-2 px-3">Category</th>
+                  <th class="py-2 px-3">Rate (₹)</th>
+                  <th class="py-2 pl-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                ${state.menu.map(m => `
+                  <tr>
+                    <td class="py-2 pr-3 text-slate-400">${m.id}</td>
+                    <td class="py-2 px-3 font-bold text-white">${m.name}</td>
+                    <td class="py-2 px-3 text-slate-300">${m.category}</td>
+                    <td class="py-2 px-3">
+                      <input
+                        id="rate-input-${m.id}"
+                        type="number"
+                        value="${m.price}"
+                        class="w-20 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-emerald-300 font-bold"
+                      />
+                    </td>
+                    <td class="py-2 pl-3 text-right whitespace-nowrap space-x-1">
+                      <button onclick="saveDishRate('${m.id}')" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold">Save Rate</button>
+                      <button onclick="adjustDishPrice('${m.id}', 10)" class="px-2 py-1 rounded bg-slate-800 text-amber-300 font-bold">+₹10</button>
+                      <button onclick="removeMenuItem('${m.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold">Remove</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function addMenuItem() {
+      const name = document.getElementById('new-menu-name').value.trim();
+      const cat = document.getElementById('new-menu-cat').value;
+      const price = Number(document.getElementById('new-menu-price').value);
+      if (!name || !price || price <= 0) {
+        showToast('Enter valid dish name and ₹ rate');
+        return;
+      }
+      state.menu.push({
+        id: 'M' + (state.menu.length + 1).toString().padStart(2, '0'),
+        name,
+        category: cat,
+        price,
+        available: true
+      });
+      saveState(true);
+      renderAll();
+      showToast(`Added ${name} (${formatINR(price)})`);
+    }
+
+    function saveDishRate(id) {
+      const inp = document.getElementById('rate-input-' + id);
+      const item = state.menu.find(m => m.id === id);
+      if (!inp || !item) return;
+      const newRate = Number(inp.value);
+      if (!newRate || newRate <= 0) {
+        showToast('Enter a rate greater than ₹0');
+        return;
+      }
+      item.price = newRate;
+      saveState(true);
+      renderAll();
+      showToast(`Updated ${item.name} rate to ${formatINR(newRate)}`);
+    }
+
+    function adjustDishPrice(id, delta) {
+      const item = state.menu.find(m => m.id === id);
+      if (!item) return;
+      item.price = Math.max(10, item.price + delta);
+      saveState(true);
+      renderAll();
+      showToast(`Updated ${item.name} to ${formatINR(item.price)}`);
+    }
+
+    function removeMenuItem(id) {
+      const idx = state.menu.findIndex(m => m.id === id);
+      if (idx < 0) return;
+      const removed = state.menu[idx];
+      state.menu.splice(idx, 1);
+      saveState(true);
+      renderAll();
+      showToast(`Removed ${removed.name}`);
+    }
+
+    function renderInventoryView() {
+      return `
+        <div class="card-surface p-4 space-y-4">
+          <h2 class="text-base font-bold text-white">Inventory / Stock</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400">
+                  <th class="py-2 pr-3">Item</th>
+                  <th class="py-2 px-3">Unit</th>
+                  <th class="py-2 px-3">Current Stock</th>
+                  <th class="py-2 px-3">Status</th>
+                  <th class="py-2 pl-3 text-right">Adjust</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                ${state.inventory.map(inv => {
+                  const low = inv.stock <= inv.reorder;
+                  return `
+                    <tr>
+                      <td class="py-2.5 pr-3 font-bold text-white">${inv.name}</td>
+                      <td class="py-2.5 px-3 text-slate-400">${inv.unit}</td>
+                      <td class="py-2.5 px-3 font-bold ${low ? 'text-rose-400' : 'text-emerald-400'}">${inv.stock}</td>
+                      <td class="py-2.5 px-3">${low ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">Low Stock</span>' : '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Healthy</span>'}</td>
+                      <td class="py-2.5 pl-3 text-right space-x-1">
+                        <button onclick="adjustStock('${inv.id}', -1)" class="px-2.5 py-1 rounded bg-slate-800 text-white font-bold">-1</button>
+                        <button onclick="adjustStock('${inv.id}', 5)" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold">+5</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function adjustStock(id, delta) {
+      const item = state.inventory.find(i => i.id === id);
+      if (!item) return;
+      item.stock = Math.max(0, item.stock + delta);
+      saveState(true);
+      renderAll();
+    }
+
+    function renderPurchaseView() {
+      return `
+        <div class="card-surface p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-white">Vendor Purchases</h2>
+            <div class="flex flex-wrap gap-2">
+              <input id="pur-vendor" type="text" placeholder="Vendor Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="pur-item" type="text" placeholder="Items Purchased" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="pur-amt" type="number" placeholder="Amount ₹" class="w-28 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <button onclick="addPurchaseRecord()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">+ Record</button>
+            </div>
+          </div>
+          <div class="divide-y divide-slate-800 text-xs">
+            ${state.purchases.map(p => `
+              <div class="py-2.5 flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-white">${p.vendor}</div>
+                  <div class="text-slate-400">${p.item} • ${p.date}</div>
+                </div>
+                <div class="font-extrabold text-amber-300">${formatINR(p.amount)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function addPurchaseRecord() {
+      const vendor = document.getElementById('pur-vendor').value.trim();
+      const item = document.getElementById('pur-item').value.trim();
+      const amount = Number(document.getElementById('pur-amt').value);
+      if (!vendor || !item || !amount) {
+        showToast('Fill vendor, item, and amount');
+        return;
+      }
+      state.purchases.unshift({
+        id: 'PUR-' + (900 + state.purchases.length + 1),
+        vendor,
+        item,
+        amount,
+        date: state.selectedDate
+      });
+      saveState(true);
+      renderAll();
+      showToast('Purchase saved');
+    }
+
+    function renderExpenseView() {
+      return `
+        <div class="card-surface p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-white">Daily Expenses</h2>
+            <div class="flex flex-wrap gap-2">
+              <input id="exp-cat" type="text" placeholder="Category (e.g. Gas)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="exp-note" type="text" placeholder="Expense Note" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="exp-amt" type="number" placeholder="Amount ₹" class="w-28 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <button onclick="addExpenseRecord()" class="px-3 py-1.5 rounded-xl bg-rose-500 text-white text-xs font-bold">+ Add Expense</button>
+            </div>
+          </div>
+          <div class="divide-y divide-slate-800 text-xs">
+            ${state.expenses.map(e => `
+              <div class="py-2.5 flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-white">${e.category}</div>
+                  <div class="text-slate-400">${e.note} • ${e.date}</div>
+                </div>
+                <div class="font-extrabold text-rose-300">-${formatINR(e.amount)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function addExpenseRecord() {
+      const category = document.getElementById('exp-cat').value.trim() || 'General';
+      const note = document.getElementById('exp-note').value.trim() || 'Daily Expense';
+      const amount = Number(document.getElementById('exp-amt').value);
+      if (!amount || amount <= 0) {
+        showToast('Enter valid expense amount');
+        return;
+      }
+      state.expenses.unshift({
+        id: 'EXP-' + (500 + state.expenses.length + 1),
+        category,
+        note,
+        amount,
+        date: state.selectedDate
+      });
+      state.metrics.extraProfit -= amount;
+      saveState(true);
+      renderAll();
+      showToast('Expense logged');
+    }
+
+    function renderReportsView() {
+      const m = getComputedMetrics();
+      const totalExp = state.expenses.reduce((s, e) => s + e.amount, 0);
+      const totalPur = state.purchases.reduce((s, p) => s + p.amount, 0);
+      return `
+        <div class="card-surface p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-white">Sales &amp; Profit Reports</h2>
+            <button onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">Print / Save PDF</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="card-elevated p-3.5">
+              <div class="text-slate-400">Gross Sales</div>
+              <div class="text-xl font-extrabold text-emerald-400 mt-1">${formatINR(m.totalSales)}</div>
+            </div>
+            <div class="card-elevated p-3.5">
+              <div class="text-slate-400">Purchases</div>
+              <div class="text-xl font-extrabold text-amber-300 mt-1">${formatINR(totalPur)}</div>
+            </div>
+            <div class="card-elevated p-3.5">
+              <div class="text-slate-400">Expenses</div>
+              <div class="text-xl font-extrabold text-rose-400 mt-1">${formatINR(totalExp)}</div>
+            </div>
+            <div class="card-elevated p-3.5">
+              <div class="text-slate-400">Net Profit</div>
+              <div class="text-xl font-extrabold text-white mt-1">${formatINR(m.profit)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCustomersView() {
+      return `
+        <div class="card-surface p-4 space-y-3">
+          <h2 class="text-base font-bold text-white">Customers</h2>
+          <div class="divide-y divide-slate-800 text-xs">
+            ${state.customers.map(c => `
+              <div class="py-2.5 flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-white">${c.name}</div>
+                  <div class="text-slate-400">${c.phone} • ${c.visits} visits</div>
+                </div>
+                <div class="font-extrabold text-amber-300">${formatINR(c.spend)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStaffView() {
+      const admin = isAdminRole();
+      return `
+        <div class="card-surface p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-white">Staff &amp; Access</h2>
+              <p class="text-xs text-slate-400">
+                ${admin ? 'Admin Mode: Add staff, toggle access permissions, or remove staff.' : 'Staff Mode: Switch to Admin Login to add/remove staff or change access.'}
+              </p>
+            </div>
+            <button onclick="openAuthModal()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">
+              ${admin ? 'Role / Passwords' : 'Admin Login'}
+            </button>
+          </div>
+
+          ${admin ? `
+            <div class="card-elevated p-3 flex flex-wrap gap-2 items-center">
+              <input id="new-staff-name" type="text" placeholder="Staff Full Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="new-staff-role" type="text" placeholder="Role (e.g. Cashier & POS)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="new-staff-shift" type="text" placeholder="Shift (e.g. 11 AM - 10 PM)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <button onclick="addStaffMember()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">+ Add Staff</button>
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            ${state.staff.map(s => `
+              <div class="card-elevated p-3.5 space-y-2 ${s.active ? '' : 'opacity-60'}">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-white text-sm truncate">${s.name}</span>
+                  <span class="px-2 py-0.5 rounded font-bold text-[10px] ${s.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                    ${s.active ? 'Access Active' : 'Revoked'}
+                  </span>
+                </div>
+                <div class="text-amber-400 font-semibold">${s.role}</div>
+                <div class="text-slate-400">Shift: ${s.shift}</div>
+                <div class="flex flex-wrap gap-1 pt-1 text-[10px]">
+                  <button
+                    ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canPos')"` : 'disabled'}
+                    class="px-2 py-0.5 rounded border ${s.canPos ? 'bg-sky-500/20 border-sky-400/40 text-sky-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
+                  >POS</button>
+                  <button
+                    ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canKot')"` : 'disabled'}
+                    class="px-2 py-0.5 rounded border ${s.canKot ? 'bg-amber-500/20 border-amber-400/40 text-amber-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
+                  >KOT</button>
+                  <button
+                    ${admin ? `onclick="toggleStaffPermission('${s.id}', 'canInventory')"` : 'disabled'}
+                    class="px-2 py-0.5 rounded border ${s.canInventory ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-500'}"
+                  >Stock</button>
+                </div>
+                ${admin ? `
+                  <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+                    <button onclick="toggleStaffActiveStatus('${s.id}')" class="text-[11px] font-bold text-amber-300 hover:underline">
+                      ${s.active ? 'Revoke Access' : 'Grant Access'}
+                    </button>
+                    <button onclick="removeStaffMember('${s.id}')" class="text-[11px] font-bold text-rose-400 hover:underline">
+                      Remove
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function addStaffMember() {
+      if (!isAdminRole()) {
+        showToast('Admin access required');
+        return;
+      }
+      const name = document.getElementById('new-staff-name').value.trim();
+      const role = document.getElementById('new-staff-role').value.trim() || 'Counter Staff';
+      const shift = document.getElementById('new-staff-shift').value.trim() || '11 AM - 10 PM';
+      if (!name) {
+        showToast('Enter staff name');
+        return;
+      }
+      state.staff.push({
+        id: 'STF-' + (state.staff.length + 1).toString().padStart(2, '0'),
+        name,
+        role,
+        pin: '5555',
+        shift,
+        active: true,
+        canPos: true,
+        canKot: true,
+        canInventory: false,
+        canReports: false
+      });
+      saveState(true);
+      renderAll();
+      showToast(`Added ${name}`);
+    }
+
+    function toggleStaffPermission(id, permKey) {
+      if (!isAdminRole()) return;
+      const member = state.staff.find(s => s.id === id);
+      if (!member) return;
+      member[permKey] = !member[permKey];
+      saveState(true);
+      renderAll();
+    }
+
+    function toggleStaffActiveStatus(id) {
+      if (!isAdminRole()) return;
+      const member = state.staff.find(s => s.id === id);
+      if (!member) return;
+      member.active = !member.active;
+      saveState(true);
+      renderAll();
+      showToast(`${member.name} access ${member.active ? 'granted' : 'revoked'}`);
+    }
+
+    function removeStaffMember(id) {
+      if (!isAdminRole()) return;
+      const idx = state.staff.findIndex(s => s.id === id);
+      if (idx < 0) return;
+      const removed = state.staff[idx];
+      state.staff.splice(idx, 1);
+      saveState(true);
+      renderAll();
+      showToast(`Removed ${removed.name}`);
+    }
+
+    function renderSettingsView() {
+      const admin = isAdminRole();
+      const bt = state.settings.btPrinter || { model: 'SC588', deviceNameFilter: 'SC588', currencyPrefix: 'Rs.', autoConnect: true, feedLines: 3, copies: 1 };
+      return `
+        <div class="card-surface p-4 sm:p-6 space-y-5 max-w-4xl">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Settings</h2>
+            <p class="text-xs text-slate-400">Restaurant profile, SC588 Bluetooth printer, Admin/Staff passwords, and multi-device sync.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="text-slate-400 block mb-1">Restaurant Name</label>
+              <input id="set-cafe-name" type="text" value="${state.settings.cafeName}" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label class="text-slate-400 block mb-1">GSTIN</label>
+              <input id="set-gstin" type="text" value="${state.settings.gstin}" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label class="text-slate-400 block mb-1">Tax / GST (%)</label>
+              <input id="set-tax" type="number" value="${state.settings.taxPercent}" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label class="text-slate-400 block mb-1">Thermal Printer Width</label>
+              <select id="set-paper" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+                <option value="58mm" ${state.settings.paperWidth === '58mm' ? 'selected' : ''}>58mm Thermal Receipt (SC588)</option>
+                <option value="80mm" ${state.settings.paperWidth === '80mm' ? 'selected' : ''}>80mm Thermal Receipt</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card-elevated p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div>
+              <div class="font-bold text-amber-400 text-sm">Bluetooth Thermal Printer (Model: ${bt.model})</div>
+              <div class="text-slate-300 mt-0.5">
+                Status: <strong class="${btSession.connected ? 'text-emerald-400' : 'text-amber-300'}">${btSession.connected ? 'Connected (' + btSession.deviceName + ')' : 'Disconnected'}</strong> • Receipt Currency: <strong>${bt.currencyPrefix}</strong>
+              </div>
+            </div>
+            <button onclick="openBluetoothPrinterModal()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold">
+              BT Printer Settings
+            </button>
+          </div>
+
+          <div class="card-elevated p-4 space-y-3 text-xs">
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-amber-400 text-sm">Admin &amp; Staff Passwords</div>
+              ${!admin ? `<button onclick="openAuthModal()" class="text-amber-300 underline font-semibold">Login as Admin to Edit</button>` : ''}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-slate-400 block mb-1">Admin Password (Default: admin123)</label>
+                <input
+                  id="set-admin-pass"
+                  type="password"
+                  ${admin ? '' : 'disabled'}
+                  value="${state.authCredentials.adminPassword}"
+                  placeholder="Leave blank for admin123"
+                  class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white disabled:opacity-50"
+                />
+              </div>
+              <div>
+                <label class="text-slate-400 block mb-1">Staff Password (Default: staff123)</label>
+                <input
+                  id="set-staff-pass"
+                  type="password"
+                  ${admin ? '' : 'disabled'}
+                  value="${state.authCredentials.staffPassword}"
+                  placeholder="Leave blank for staff123"
+                  class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white disabled:opacity-50"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
+            <button onclick="openSyncModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-400/40 text-amber-300 text-xs font-bold">
+              2 PC + 1 Android Sync Settings
+            </button>
+            <button onclick="saveGeneralSettings()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
+              Save Settings
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveGeneralSettings() {
+      state.settings.cafeName = document.getElementById('set-cafe-name').value.trim() || 'MS CAFE & RESTAURANT';
+      state.settings.gstin = document.getElementById('set-gstin').value.trim();
+      state.settings.taxPercent = Number(document.getElementById('set-tax').value) || 0;
+      state.settings.paperWidth = document.getElementById('set-paper').value;
+
+      if (isAdminRole()) {
+        const admEl = document.getElementById('set-admin-pass');
+        const stfEl = document.getElementById('set-staff-pass');
+        if (admEl) state.authCredentials.adminPassword = admEl.value.trim();
+        if (stfEl) state.authCredentials.staffPassword = stfEl.value.trim();
+      }
+
+      saveState(true);
+      renderAll();
+      showToast('Settings saved');
+    }
+
+    function openAuthModal() {
+      document.getElementById('auth-role-select').value = state.authSession.role || 'Admin';
+      const staffSel = document.getElementById('auth-staff-member');
+      const activeStaff = state.staff.filter(s => s.active);
+      staffSel.innerHTML = (activeStaff.length ? activeStaff : state.staff)
+        .map(s => `<option value="${s.name}">${s.name} — ${s.role}</option>`)
+        .join('');
+      document.getElementById('auth-password-input').value = '';
+      onAuthRoleChange();
+      document.getElementById('auth-modal').classList.remove('hidden');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('auth-modal').classList.add('hidden');
+    }
+
+    function onAuthRoleChange() {
+      const role = document.getElementById('auth-role-select').value;
+      document.getElementById('auth-staff-picker-wrap').classList.toggle('hidden', role !== 'Staff');
+      document.getElementById('auth-hint-text').textContent = role === 'Admin'
+        ? 'Admin password: ' + (state.authCredentials.adminPassword ? 'Custom set' : 'admin123')
+        : 'Staff password: ' + (state.authCredentials.staffPassword ? 'Custom set' : 'staff123');
+    }
+
+    function submitRoleLogin() {
+      const role = document.getElementById('auth-role-select').value;
+      const pwd = document.getElementById('auth-password-input').value;
+
+      if (role === 'Admin') {
+        if (pwd !== getAdminPasswordValue()) {
+          showToast('Wrong Admin password');
+          return;
+        }
+        state.authSession = { role: 'Admin', userName: 'Admin', title: 'Owner' };
+      } else {
+        if (pwd !== getStaffPasswordValue()) {
+          showToast('Wrong Staff password');
+          return;
+        }
+        const chosenName = document.getElementById('auth-staff-member').value || 'Staff Member';
+        const memberObj = state.staff.find(s => s.name === chosenName);
+        state.authSession = {
+          role: 'Staff',
+          userName: chosenName,
+          title: memberObj ? memberObj.role : 'Counter Staff'
+        };
+      }
+
+      saveState(true);
+      closeAuthModal();
+      renderAll();
+      showToast(`Logged in as ${state.authSession.userName} (${state.authSession.role})`);
+    }
+
+    function openBluetoothPrinterModal() {
+      const bt = state.settings.btPrinter || { model: 'SC588', deviceNameFilter: 'SC588', currencyPrefix: 'Rs.', autoConnect: true, feedLines: 3, copies: 1 };
+      document.getElementById('bt-device-filter').value = bt.deviceNameFilter || 'SC588';
+      document.getElementById('bt-currency-mode').value = bt.currencyPrefix || 'Rs.';
+      document.getElementById('bt-auto-connect').value = String(bt.autoConnect !== false);
+      document.getElementById('bt-feed-lines').value = bt.feedLines || 3;
+      document.getElementById('bt-copies').value = bt.copies || 1;
+      syncBluetoothModalLabels();
+      document.getElementById('bt-printer-modal').classList.remove('hidden');
+    }
+
+    function closeBluetoothPrinterModal() {
+      document.getElementById('bt-printer-modal').classList.add('hidden');
+    }
+
+    function syncBluetoothModalLabels() {
+      const statusTxt = btSession.connected ? `Connected (${btSession.deviceName || 'SC588'})` : 'Disconnected';
+      const el = document.getElementById('bt-modal-status');
+      const devEl = document.getElementById('bt-modal-device-name');
+      const printEl = document.getElementById('print-bt-status');
+      if (el) {
+        el.textContent = statusTxt;
+        el.className = btSession.connected ? 'font-bold text-emerald-400' : 'font-bold text-amber-300';
+      }
+      if (devEl) devEl.textContent = `Device: ${btSession.deviceName || 'SC588 (Portable 58mm)'}`;
+      if (printEl) printEl.textContent = `Bluetooth: ${statusTxt}`;
+    }
+
+    function saveBluetoothPrinterSettings() {
+      state.settings.btPrinter = {
+        model: 'SC588',
+        deviceNameFilter: document.getElementById('bt-device-filter').value.trim() || 'SC588',
+        currencyPrefix: document.getElementById('bt-currency-mode').value || 'Rs.',
+        autoConnect: document.getElementById('bt-auto-connect').value === 'true',
+        feedLines: Math.max(1, Math.min(8, Number(document.getElementById('bt-feed-lines').value) || 3)),
+        copies: Math.max(1, Math.min(3, Number(document.getElementById('bt-copies').value) || 1))
+      };
+      saveState(true);
+      syncBluetoothModalLabels();
+      showToast('SC588 Bluetooth settings saved');
+    }
+
+    async function connectBluetoothPrinter() {
+      if (!navigator.bluetooth) {
+        showToast('Use Chrome on Android/PC for direct Bluetooth or Print Bill (F8)');
+        return;
+      }
+      try {
+        const filterName = (document.getElementById('bt-device-filter') && document.getElementById('bt-device-filter').value.trim()) || 'SC588';
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [
+            '000018f0-0000-1000-8000-00805f9b34fb',
+            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+            'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
+          ]
+        });
+
+        btSession.device = device;
+        btSession.deviceName = device.name || filterName;
+        device.addEventListener('gattserverdisconnected', () => {
+          btSession.connected = false;
+          btSession.characteristic = null;
+          syncBluetoothModalLabels();
+        });
+
+        const server = await device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        let writableChar = null;
+        for (const svc of services) {
+          const chars = await svc.getCharacteristics();
+          for (const ch of chars) {
+            if (ch.properties.write || ch.properties.writeWithoutResponse) {
+              writableChar = ch;
+              break;
+            }
+          }
+          if (writableChar) break;
+        }
+
+        btSession.characteristic = writableChar;
+        btSession.connected = true;
+        syncBluetoothModalLabels();
+        showToast(`Connected to ${btSession.deviceName}`);
+      } catch (err) {
+        showToast('Bluetooth pairing cancelled or unavailable');
+      }
+    }
+
+    function disconnectBluetoothPrinter() {
+      try {
+        if (btSession.device && btSession.device.gatt && btSession.device.gatt.connected) {
+          btSession.device.gatt.disconnect();
+        }
+      } catch (e) {}
+      btSession.connected = false;
+      btSession.characteristic = null;
+      syncBluetoothModalLabels();
+      showToast('Bluetooth printer disconnected');
+    }
+
+    function buildEscPosReceiptBytes(order) {
+      const prefix = (state.settings.btPrinter && state.settings.btPrinter.currencyPrefix) || 'Rs.';
+      const feedCount = (state.settings.btPrinter && state.settings.btPrinter.feedLines) || 3;
+      const amtStr = `${prefix} ${Math.round(Number(order.amount) || 0)}`;
+      const lines = [
+        state.settings.cafeName,
+        `Since ${state.settings.sinceYear} | ${state.branch}`,
+        '--------------------------------',
+        `Bill: ${order.id}   Time: ${order.time}`,
+        `Type: ${order.type} ${order.table !== '-' ? '| Tbl:' + order.table : ''}`,
+        '--------------------------------',
+        order.items,
+        '--------------------------------',
+        `GRAND TOTAL: ${amtStr}`,
+        'Thank You! Visit Again!',
+        '\n'.repeat(feedCount)
+      ].join('\n');
+
+      const encoder = new TextEncoder();
+      const initCmd = new Uint8Array([0x1B, 0x40]);
+      const textBytes = encoder.encode(lines);
+      const out = new Uint8Array(initCmd.length + textBytes.length);
+      out.set(initCmd, 0);
+      out.set(textBytes, initCmd.length);
+      return out;
+    }
+
+    async function sendOrderToBluetoothSC588(order) {
+      if (!btSession.connected || !btSession.characteristic) return false;
+      const bytes = buildEscPosReceiptBytes(order);
+      const copies = (state.settings.btPrinter && state.settings.btPrinter.copies) || 1;
+      const chunkSize = 180;
+
+      for (let c = 0; c < copies; c++) {
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const chunk = bytes.slice(i, i + chunkSize);
+          if (btSession.characteristic.writeWithoutResponse) {
+            await btSession.characteristic.writeWithoutResponse(chunk);
+          } else {
+            await btSession.characteristic.writeValue(chunk);
+          }
+        }
+      }
+      return true;
+    }
+
+    async function sendTestPrintToSC588() {
+      const sampleOrder = lastPrintedOrder || state.orders[0] || {
+        id: '#TEST',
+        type: 'Dine In',
+        table: 'T1',
+        items: 'Chicken Dum Biryani x1',
+        amount: 240,
+        time: 'Now'
+      };
+      const sent = await sendOrderToBluetoothSC588(sampleOrder);
+      if (sent) {
+        showToast(`Test receipt sent to ${btSession.deviceName || 'SC588'}`);
+      } else {
+        openPrintBillForOrder(sampleOrder);
+        showToast('Opened 58mm preview (connect BT for wireless SC588 print)');
+      }
+    }
+
+    async function printActiveReceiptViaBluetoothOrBrowser() {
+      const targetOrder = lastPrintedOrder || state.orders[0];
+      if (targetOrder && btSession.connected) {
+        const ok = await sendOrderToBluetoothSC588(targetOrder);
+        if (ok) {
+          showToast(`Printed ${targetOrder.id} on ${btSession.deviceName || 'SC588'}`);
+          return;
+        }
+      }
+      window.print();
+    }
+
+    function openPrintBillForOrderById(orderId) {
+      const ord = state.orders.find(o => o.id === orderId) || state.orders[0];
+      if (ord) openPrintBillForOrder(ord);
+    }
+
+    function openPrintBillForOrder(order) {
+      lastPrintedOrder = order;
+      syncBluetoothModalLabels();
+      const area = document.getElementById('thermal-print-area');
+      const is58 = state.settings.paperWidth !== '80mm';
+      area.style.width = is58 ? '224px' : '296px';
+      document.getElementById('modal-paper-label').textContent = is58 ? '58mm' : '80mm';
+
+      area.innerHTML = `
+        <div class="text-center border-b border-dashed border-slate-400 pb-2 mb-2">
+          <div class="font-bold text-sm">${state.settings.cafeName}</div>
+          <div class="text-[10px]">Since ${state.settings.sinceYear} • ${state.branch}</div>
+          <div class="text-[10px]">GSTIN: ${state.settings.gstin}</div>
+        </div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span>Bill: <strong>${order.id}</strong></span>
+          <span>${order.time}</span>
+        </div>
+        <div class="text-[11px] border-b border-dashed border-slate-400 pb-1.5 mb-2">
+          Type: ${order.type} ${order.table !== '-' ? '| Table: ' + order.table : ''}
+        </div>
+        <div class="text-[11px] mb-2 leading-snug">
+          ${order.items}
+        </div>
+        <div class="border-t border-dashed border-slate-400 pt-2 flex justify-between font-bold text-sm">
+          <span>TOTAL</span>
+          <span>${formatINR(order.amount)}</span>
+        </div>
+        <div class="text-[10px] text-center mt-2 pt-1 border-t border-dashed border-slate-400">
+          Thank You! Visit Again.
+        </div>
+      `;
+
+      document.getElementById('print-modal').classList.remove('hidden');
+    }
+
+    function closePrintModal() {
+      document.getElementById('print-modal').classList.add('hidden');
+    }
+
+    function togglePaperWidth() {
+      state.settings.paperWidth = state.settings.paperWidth === '80mm' ? '58mm' : '80mm';
+      saveState(false);
+      if (lastPrintedOrder) openPrintBillForOrder(lastPrintedOrder);
+    }
+
+    function openSyncModal() {
+      document.getElementById('sync-station-label').value = state.settings.stationName || 'PC-1 (Counter)';
+      document.getElementById('sync-firebase-url').value = state.settings.firebaseDbUrl || '';
+      document.getElementById('sync-room-key').value = state.settings.firebaseRoom || 'MSCafe2026';
+      document.getElementById('sync-offline-toggle').checked = !!state.settings.simulateOffline;
+      document.getElementById('sync-modal').classList.remove('hidden');
+    }
+
+    function closeSyncModal() {
+      document.getElementById('sync-modal').classList.add('hidden');
+    }
+
+    function saveSyncSettingsAndPush() {
+      state.settings.stationName = document.getElementById('sync-station-label').value.trim() || 'PC-1 (Counter)';
+      state.settings.firebaseDbUrl = document.getElementById('sync-firebase-url').value.trim();
+      state.settings.firebaseRoom = document.getElementById('sync-room-key').value.trim() || 'MSCafe2026';
+      state.settings.simulateOffline = document.getElementById('sync-offline-toggle').checked;
+
+      if (!state.settings.simulateOffline && state.offlineQueue.length > 0) {
+        state.offlineQueue = [];
+        showToast('Queued offline orders synced');
+      }
+
+      saveState(true);
+      closeSyncModal();
+      renderAll();
+      showToast('Sync settings saved');
+    }
+
+    function quickBackupNow() {
+      state.settings.lastBackupLabel = 'Just now';
+      saveState(false);
+      exportStateJson();
+      showToast('Backup exported');
+    }
+
+    function exportStateJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MS_CAFE_POS_BACKUP_${state.selectedDate || '2026-11-17'}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importStateJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          state = { ...createInitialState(), ...imported, updatedAt: Date.now() };
+          saveState(true);
+          closeSyncModal();
+          renderAll();
+          showToast('Backup restored across devices');
+        } catch (err) {
+          showToast('Invalid JSON backup file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function registerShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'F2') {
+          e.preventDefault();
+          quickStartOrder('Dine In');
+        } else if (e.key === 'F8') {
+          e.preventDefault();
+          openPrintBillForOrder(state.orders[0]);
+        } else if (e.key === 'Escape') {
+          closePrintModal();
+          closeSyncModal();
+          closeBluetoothPrinterModal();
+          closeAuthModal();
+          closeBillDeleteModal();
+          toggleMobileSidebar(false);
+        }
+      });
+    }
+
+    function renderView() {
+      const container = document.getElementById('view-container');
+      const map = {
+        dashboard: renderDashboardView,
+        pos: renderPosView,
+        tables: renderTablesView,
+        kot: renderKotView,
+        orders: renderOrdersView,
+        menu: renderMenuView,
+        inventory: renderInventoryView,
+        purchase: renderPurchaseView,
+        expense: renderExpenseView,
+        reports: renderReportsView,
+        customers: renderCustomersView,
+        staff: renderStaffView,
+        settings: renderSettingsView
+      };
+      const fn = map[state.activeView] || renderDashboardView;
+      container.innerHTML = fn();
+    }
+
+    function renderAll() {
+      renderHeaderAndStatus();
+      renderSidebar();
+      renderView();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initSyncChannel();
+      registerShortcuts();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
