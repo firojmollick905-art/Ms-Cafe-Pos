@@ -163,6 +163,12 @@
       padding: 8px;
     }
 
+    body.pos-locked #pos-app-root {
+      filter: blur(8px);
+      pointer-events: none;
+      user-select: none;
+    }
+
     @media print {
       body * {
         visibility: hidden !important;
@@ -188,8 +194,8 @@
     }
   </style>
 </head>
-<body class="pos-shell text-slate-100 antialiased">
-  <div class="min-h-screen flex flex-col">
+<body class="pos-shell pos-locked text-slate-100 antialiased">
+  <div id="pos-app-root" class="min-h-screen flex flex-col">
     <!-- Main Workspace Layout -->
     <div class="flex-1 flex min-w-0">
       <!-- Mobile Sidebar Backdrop -->
@@ -321,6 +327,13 @@
                 <div id="header-user-role" class="text-[10px] text-slate-400">Owner</div>
               </div>
               <button
+                onclick="lockPosSession()"
+                class="px-2 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-[11px] font-bold text-rose-200 transition"
+                title="Lock POS"
+              >
+                Lock
+              </button>
+              <button
                 onclick="openAuthModal()"
                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-amber-300 transition"
               >
@@ -360,7 +373,7 @@
   <!-- Toast Banner -->
   <div
     id="toast-banner"
-    class="fixed bottom-14 right-4 z-50 hidden bg-slate-900 border border-amber-400/60 text-amber-200 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold"
+    class="fixed bottom-14 right-4 z-[70] hidden bg-slate-900 border border-amber-400/60 text-amber-200 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold"
   ></div>
 
   <!-- 58mm Thermal Bill Print Modal (SC588) -->
@@ -508,18 +521,23 @@
     </div>
   </div>
 
-  <!-- Admin & Staff Password Login Modal -->
+  <!-- Mandatory Admin & Staff Password Login Modal -->
   <div
     id="auth-modal"
-    class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto"
+    class="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 overflow-y-auto"
   >
-    <div class="card-surface w-full max-w-md p-5 sm:p-6 shadow-2xl my-auto space-y-4">
+    <div class="card-surface w-full max-w-md p-5 sm:p-6 shadow-2xl my-auto space-y-4 border border-amber-400/40">
       <div class="flex items-center justify-between pb-3 border-b border-slate-800">
         <div>
-          <h3 class="text-base sm:text-lg font-bold text-amber-400">Admin &amp; Staff Login</h3>
-          <p class="text-xs text-slate-400">Authenticate role password for MS CAFE POS</p>
+          <h3 class="text-base sm:text-lg font-bold text-amber-400">MS CAFE POS — Mandatory Login</h3>
+          <p class="text-xs text-slate-400">Login required to access POS dashboard, billing, and sync</p>
         </div>
-        <button onclick="closeAuthModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white">
+        <button
+          id="auth-modal-close-btn"
+          onclick="closeAuthModal()"
+          class="hidden p-1.5 rounded-lg text-slate-400 hover:text-white"
+          aria-label="Close login modal"
+        >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -554,8 +572,14 @@
       </div>
 
       <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
-        <button onclick="closeAuthModal()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
-        <button onclick="submitRoleLogin()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
+        <button
+          id="auth-modal-cancel-btn"
+          onclick="closeAuthModal()"
+          class="hidden px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white"
+        >
+          Cancel
+        </button>
+        <button onclick="submitRoleLogin()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">
           Unlock Session
         </button>
       </div>
@@ -689,6 +713,8 @@
     const STORAGE_KEY = 'MS_CAFE_POS_V1_STATE';
     const SYNC_CHANNEL_NAME = 'MS_CAFE_POS_SYNC_CHANNEL';
 
+    let isPosSessionUnlocked = false;
+
     const CATEGORIES = [
       {
         id: 'Biryani',
@@ -770,7 +796,6 @@
           adminPassword: '',
           staffPassword: ''
         },
-        // Persistent active orders per table so tables stay loaded & occupied across view switches
         tableOrders: {
           T1: {
             orderId: '#134',
@@ -939,6 +964,30 @@
       deviceName: ''
     };
 
+    function applySessionGateState() {
+      const modal = document.getElementById('auth-modal');
+      const closeBtn = document.getElementById('auth-modal-close-btn');
+      const cancelBtn = document.getElementById('auth-modal-cancel-btn');
+
+      if (!isPosSessionUnlocked) {
+        document.body.classList.add('pos-locked');
+        if (modal) modal.classList.remove('hidden');
+        if (closeBtn) closeBtn.classList.add('hidden');
+        if (cancelBtn) cancelBtn.classList.add('hidden');
+      } else {
+        document.body.classList.remove('pos-locked');
+        if (closeBtn) closeBtn.classList.remove('hidden');
+        if (cancelBtn) cancelBtn.classList.remove('hidden');
+      }
+    }
+
+    function lockPosSession() {
+      isPosSessionUnlocked = false;
+      applySessionGateState();
+      openAuthModal();
+      showToast('POS locked — login required');
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1050,7 +1099,7 @@
       });
       if (state.settings.firebaseDbUrl) {
         setInterval(() => {
-          if (!state.settings.simulateOffline) {
+          if (!state.settings.simulateOffline && isPosSessionUnlocked) {
             pullFromFirebase().catch(() => {});
           }
         }, 6000);
@@ -1111,6 +1160,7 @@
     }
 
     function toggleMobileSidebar(open) {
+      if (!isPosSessionUnlocked) return;
       const sb = document.getElementById('sidebar');
       const bd = document.getElementById('sidebar-backdrop');
       if (open) {
@@ -1180,6 +1230,10 @@
     }
 
     function navigateTo(viewId) {
+      if (!isPosSessionUnlocked) {
+        openAuthModal();
+        return;
+      }
       state.activeView = viewId;
       saveState(false);
       toggleMobileSidebar(false);
@@ -2723,10 +2777,19 @@
         .join('');
       document.getElementById('auth-password-input').value = '';
       onAuthRoleChange();
+      applySessionGateState();
       document.getElementById('auth-modal').classList.remove('hidden');
+      setTimeout(() => {
+        const passInput = document.getElementById('auth-password-input');
+        if (passInput) passInput.focus();
+      }, 50);
     }
 
     function closeAuthModal() {
+      if (!isPosSessionUnlocked) {
+        showToast('Please enter password to unlock POS');
+        return;
+      }
       document.getElementById('auth-modal').classList.add('hidden');
     }
 
@@ -2762,8 +2825,10 @@
         };
       }
 
+      isPosSessionUnlocked = true;
       saveState(true);
-      closeAuthModal();
+      applySessionGateState();
+      document.getElementById('auth-modal').classList.add('hidden');
       renderAll();
       showToast(`Logged in as ${state.authSession.userName} (${state.authSession.role})`);
     }
@@ -3063,6 +3128,7 @@
 
     function registerShortcuts() {
       document.addEventListener('keydown', (e) => {
+        if (!isPosSessionUnlocked) return;
         if (e.key === 'F2') {
           e.preventDefault();
           quickStartOrder('Dine In');
@@ -3105,12 +3171,14 @@
       renderHeaderAndStatus();
       renderSidebar();
       renderView();
+      applySessionGateState();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
       initSyncChannel();
       registerShortcuts();
       renderAll();
+      openAuthModal();
     });
   </script>
 </body>
