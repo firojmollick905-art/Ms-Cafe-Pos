@@ -183,7 +183,7 @@
           <div class="flex items-center gap-3">
             <span class="font-bold text-slate-200">MS CAFE &amp; RESTAURANT POS</span>
             <span class="text-slate-600">|</span>
-            <span>v1.0 Cloud (130 Menu Items)</span>
+            <span>v1.0 Cloud (Category Menu)</span>
           </div>
           <div class="flex flex-wrap items-center gap-4">
             <button onclick="openSyncModal()" class="flex items-center gap-1.5 text-emerald-400 font-semibold hover:underline">
@@ -304,19 +304,25 @@
     </div>
   </div>
 
-  <!-- Mandatory Admin & Staff Password Login Modal -->
+  <!-- Mandatory Admin & Staff Login Modal (Password + Gmail OTP) -->
   <div id="auth-modal" class="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 overflow-y-auto">
     <div class="card-surface w-full max-w-md p-5 sm:p-6 shadow-2xl my-auto space-y-4 border border-amber-400/40">
       <div class="flex items-center justify-between pb-3 border-b border-slate-800">
         <div>
           <h3 class="text-base sm:text-lg font-bold text-amber-400">MS CAFE POS — Mandatory Login</h3>
-          <p class="text-xs text-slate-400">Login required to access POS dashboard, billing, and sync</p>
+          <p class="text-xs text-slate-400">Login with Password or Gmail OTP to access POS</p>
         </div>
         <button id="auth-modal-close-btn" onclick="closeAuthModal()" class="hidden p-1.5 rounded-lg text-slate-400 hover:text-white" aria-label="Close login modal">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
       </div>
-      <div class="space-y-3 text-xs">
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <button id="auth-tab-password" onclick="switchAuthMode('password')" class="py-2 rounded-xl font-extrabold border bg-amber-500 text-slate-950 border-amber-400">Password Login</button>
+        <button id="auth-tab-otp" onclick="switchAuthMode('otp')" class="py-2 rounded-xl font-bold border bg-slate-800 text-slate-300 border-slate-700">Gmail OTP Login</button>
+      </div>
+
+      <div id="auth-password-section" class="space-y-3 text-xs">
         <div>
           <label class="text-slate-400 block mb-1">Role</label>
           <select id="auth-role-select" onchange="onAuthRoleChange()" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2.5 text-white font-semibold">
@@ -333,10 +339,28 @@
           <input id="auth-password-input" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter') submitRoleLogin()" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
           <div id="auth-hint-text" class="text-[11px] text-slate-400 mt-1.5"></div>
         </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button id="auth-modal-cancel-btn" onclick="closeAuthModal()" class="hidden px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
+          <button onclick="submitRoleLogin()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">Unlock Session</button>
+        </div>
       </div>
-      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
-        <button id="auth-modal-cancel-btn" onclick="closeAuthModal()" class="hidden px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Cancel</button>
-        <button onclick="submitRoleLogin()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">Unlock Session</button>
+
+      <div id="auth-otp-section" class="hidden space-y-3 text-xs">
+        <div>
+          <label class="text-slate-400 block mb-1">Gmail Address</label>
+          <div class="flex gap-2">
+            <input id="auth-otp-email" type="email" value="jibonsathi1983@gmail.com" placeholder="Enter Gmail address" class="flex-1 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+            <button id="send-otp-btn" onclick="requestGmailOtpForLogin()" class="px-3.5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold shrink-0">Send OTP</button>
+          </div>
+          <div id="auth-otp-status" class="text-[11px] text-emerald-300 mt-1"></div>
+        </div>
+        <div>
+          <label class="text-slate-400 block mb-1">6-Digit OTP Code</label>
+          <input id="auth-otp-code" type="text" maxlength="6" placeholder="Enter 6-digit OTP from Gmail" onkeydown="if(event.key==='Enter') verifyGmailOtpAndUnlock()" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2.5 text-white tracking-widest font-bold" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button onclick="verifyGmailOtpAndUnlock()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">Verify OTP &amp; Unlock</button>
+        </div>
       </div>
     </div>
   </div>
@@ -445,138 +469,7 @@
       { id: 'Pizza & Burger', label: 'Pizza & Burger', img: 'https://placehold.co/320x180/1e293b/fb7185?text=Pizza+%26+Burger' }
     ];
 
-    const DEFAULT_MS_CAFE_MENU = [
-      {"id": "M001", "name": "Chilli Panner (8pcs) (Half)", "category": "Veg Chinese Snacks", "price": 180, "available": true},
-      {"id": "M002", "name": "Chilli Panner (8pcs) (Full)", "category": "Veg Chinese Snacks", "price": 210, "available": true},
-      {"id": "M003", "name": "Paneer 65", "category": "Veg Chinese Snacks", "price": 199, "available": true},
-      {"id": "M004", "name": "Paneer Manchurian (Half)", "category": "Veg Chinese Snacks", "price": 190, "available": true},
-      {"id": "M005", "name": "Paneer Manchurian (Full)", "category": "Veg Chinese Snacks", "price": 220, "available": true},
-      {"id": "M006", "name": "Veg Manchurian (Half)", "category": "Veg Chinese Snacks", "price": 190, "available": true},
-      {"id": "M007", "name": "Veg Manchurian (Full)", "category": "Veg Chinese Snacks", "price": 210, "available": true},
-      {"id": "M008", "name": "Honey Chilli Potato", "category": "Veg Chinese Snacks", "price": 160, "available": true},
-      {"id": "M009", "name": "Paneer Pokoda", "category": "Veg Chinese Snacks", "price": 120, "available": true},
-      {"id": "M010", "name": "Veg Pokoda", "category": "Veg Chinese Snacks", "price": 120, "available": true},
-      {"id": "M011", "name": "Mushroom Chilli (Half)", "category": "Veg Chinese Snacks", "price": 160, "available": true},
-      {"id": "M012", "name": "Mushroom Chilli (Full)", "category": "Veg Chinese Snacks", "price": 180, "available": true},
-      {"id": "M013", "name": "Baby Corn Chilli (Half)", "category": "Veg Chinese Snacks", "price": 130, "available": true},
-      {"id": "M014", "name": "Baby Corn Chilli (Full)", "category": "Veg Chinese Snacks", "price": 150, "available": true},
-      {"id": "M015", "name": "Crispy Corn Salted Paper", "category": "Veg Chinese Snacks", "price": 180, "available": true},
-      {"id": "M016", "name": "Veg Sizler", "category": "Veg Chinese Snacks", "price": 199, "available": true},
-      {"id": "M017", "name": "Veg Chinese Platter", "category": "Veg Chinese Snacks", "price": 250, "available": true},
-      {"id": "M018", "name": "Chilli Chicken (Dry) (Half)", "category": "Chinese Non-Veg", "price": 180, "available": true},
-      {"id": "M019", "name": "Chilli Chicken (Dry) (Full)", "category": "Chinese Non-Veg", "price": 200, "available": true},
-      {"id": "M020", "name": "Chicken 65", "category": "Chinese Non-Veg", "price": 210, "available": true},
-      {"id": "M021", "name": "Chicken Dry Fry", "category": "Chinese Non-Veg", "price": 160, "available": true},
-      {"id": "M022", "name": "Drums of Havels", "category": "Chinese Non-Veg", "price": 199, "available": true},
-      {"id": "M023", "name": "Chicken Lolipop", "category": "Chinese Non-Veg", "price": 180, "available": true},
-      {"id": "M024", "name": "Crispy Chicken", "category": "Chinese Non-Veg", "price": 170, "available": true},
-      {"id": "M025", "name": "Chicken Manchurian (Dry) (Half)", "category": "Chinese Non-Veg", "price": 180, "available": true},
-      {"id": "M026", "name": "Chicken Manchurian (Dry) (Full)", "category": "Chinese Non-Veg", "price": 200, "available": true},
-      {"id": "M027", "name": "Garlic Butter Chicken (Half)", "category": "Chinese Non-Veg", "price": 180, "available": true},
-      {"id": "M028", "name": "Garlic Butter Chicken (Full)", "category": "Chinese Non-Veg", "price": 200, "available": true},
-      {"id": "M029", "name": "Dragon Chicken", "category": "Chinese Non-Veg", "price": 199, "available": true},
-      {"id": "M030", "name": "Kampoli Chicken", "category": "Chinese Non-Veg", "price": 210, "available": true},
-      {"id": "M031", "name": "Egg Chilli", "category": "Chinese Non-Veg", "price": 160, "available": true},
-      {"id": "M032", "name": "Chilli Wings", "category": "Chinese Non-Veg", "price": 180, "available": true},
-      {"id": "M033", "name": "Schezwan Chicken (Half)", "category": "Chinese Non-Veg", "price": 199, "available": true},
-      {"id": "M034", "name": "Schezwan Chicken (Full)", "category": "Chinese Non-Veg", "price": 230, "available": true},
-      {"id": "M035", "name": "Chinese Nonveg Platter", "category": "Chinese Non-Veg", "price": 299, "available": true},
-      {"id": "M036", "name": "Veg Fried Rice", "category": "Rice & Noodles", "price": 120, "available": true},
-      {"id": "M037", "name": "Veg Manchurian Rice", "category": "Rice & Noodles", "price": 130, "available": true},
-      {"id": "M038", "name": "Veg Schezwan Fried Rice", "category": "Rice & Noodles", "price": 150, "available": true},
-      {"id": "M039", "name": "Veg Mix Fried Rice", "category": "Rice & Noodles", "price": 180, "available": true},
-      {"id": "M040", "name": "Paneer Fried Rice", "category": "Rice & Noodles", "price": 190, "available": true},
-      {"id": "M041", "name": "Mushroom Fried Rice", "category": "Rice & Noodles", "price": 160, "available": true},
-      {"id": "M042", "name": "Singapore Rice", "category": "Rice & Noodles", "price": 160, "available": true},
-      {"id": "M043", "name": "Chicken Fried Rice", "category": "Rice & Noodles", "price": 160, "available": true},
-      {"id": "M044", "name": "Chicken Schezwan Fried Rice", "category": "Rice & Noodles", "price": 180, "available": true},
-      {"id": "M045", "name": "Chicken Manchurian Fried Rice", "category": "Rice & Noodles", "price": 170, "available": true},
-      {"id": "M046", "name": "Egg Fried Rice", "category": "Rice & Noodles", "price": 130, "available": true},
-      {"id": "M047", "name": "Mutton Fried Rice", "category": "Rice & Noodles", "price": 180, "available": true},
-      {"id": "M048", "name": "Mix Fried Rice", "category": "Rice & Noodles", "price": 199, "available": true},
-      {"id": "M049", "name": "Hongkong Fried Rice", "category": "Rice & Noodles", "price": 170, "available": true},
-      {"id": "M050", "name": "Triple Schezwan Rice", "category": "Rice & Noodles", "price": 200, "available": true},
-      {"id": "M051", "name": "M.S Special Rice", "category": "Rice & Noodles", "price": 250, "available": true},
-      {"id": "M052", "name": "Chicken Hakka Noodles (Half)", "category": "Rice & Noodles", "price": 80, "available": true},
-      {"id": "M053", "name": "Chicken Hakka Noodles (Full)", "category": "Rice & Noodles", "price": 140, "available": true},
-      {"id": "M054", "name": "Chicken Schezwan Noodles (Half)", "category": "Rice & Noodles", "price": 90, "available": true},
-      {"id": "M055", "name": "Chicken Schezwan Noodles (Full)", "category": "Rice & Noodles", "price": 150, "available": true},
-      {"id": "M056", "name": "Chicken Singapuri Noodles (Half)", "category": "Rice & Noodles", "price": 90, "available": true},
-      {"id": "M057", "name": "Chicken Singapuri Noodles (Full)", "category": "Rice & Noodles", "price": 150, "available": true},
-      {"id": "M058", "name": "Chicken Hongkong Noodles (Half)", "category": "Rice & Noodles", "price": 90, "available": true},
-      {"id": "M059", "name": "Chicken Hongkong Noodles (Full)", "category": "Rice & Noodles", "price": 150, "available": true},
-      {"id": "M060", "name": "Tandoori Chicken (Half)", "category": "Tandoor & Kabab", "price": 250, "available": true},
-      {"id": "M061", "name": "Tandoori Chicken (Full)", "category": "Tandoor & Kabab", "price": 430, "available": true},
-      {"id": "M062", "name": "Tandoori Chicken Leg Pcs.", "category": "Tandoor & Kabab", "price": 120, "available": true},
-      {"id": "M063", "name": "Chicken Tikka", "category": "Tandoor & Kabab", "price": 170, "available": true},
-      {"id": "M064", "name": "Chicken Malai Tikka", "category": "Tandoor & Kabab", "price": 190, "available": true},
-      {"id": "M065", "name": "Chicken Reshmi Kabab", "category": "Tandoor & Kabab", "price": 200, "available": true},
-      {"id": "M066", "name": "Chicken Hariyali Tikka", "category": "Tandoor & Kabab", "price": 180, "available": true},
-      {"id": "M067", "name": "Garlic Chicken Tikka", "category": "Tandoor & Kabab", "price": 180, "available": true},
-      {"id": "M068", "name": "Ajwani Chicken Tikka", "category": "Tandoor & Kabab", "price": 180, "available": true},
-      {"id": "M069", "name": "Afghani Chicken Tikka", "category": "Tandoor & Kabab", "price": 190, "available": true},
-      {"id": "M070", "name": "Chicken Achari Tikka", "category": "Tandoor & Kabab", "price": 180, "available": true},
-      {"id": "M071", "name": "Chicken Alishan Tikka", "category": "Tandoor & Kabab", "price": 180, "available": true},
-      {"id": "M072", "name": "Chicken Sheek Kabab", "category": "Tandoor & Kabab", "price": 220, "available": true},
-      {"id": "M073", "name": "M.S Cafe Special Tandoori Chicken", "category": "Tandoor & Kabab", "price": 800, "available": true},
-      {"id": "M074", "name": "Egg Roll", "category": "Roll & Momo", "price": 40, "available": true},
-      {"id": "M075", "name": "Chicken Roll", "category": "Roll & Momo", "price": 70, "available": true},
-      {"id": "M076", "name": "Chicken Kathi Roll", "category": "Roll & Momo", "price": 90, "available": true},
-      {"id": "M077", "name": "Chicken Tikka Roll", "category": "Roll & Momo", "price": 80, "available": true},
-      {"id": "M078", "name": "Chicken Malai Tikka Roll", "category": "Roll & Momo", "price": 100, "available": true},
-      {"id": "M079", "name": "Paneer Tikka Roll", "category": "Roll & Momo", "price": 70, "available": true},
-      {"id": "M080", "name": "Veg Spring Roll", "category": "Roll & Momo", "price": 80, "available": true},
-      {"id": "M081", "name": "Chicken Spring Roll", "category": "Roll & Momo", "price": 110, "available": true},
-      {"id": "M082", "name": "Muglai Paratha", "category": "Roll & Momo", "price": 120, "available": true},
-      {"id": "M083", "name": "Veg Momo (8pcs)", "category": "Roll & Momo", "price": 60, "available": true},
-      {"id": "M084", "name": "Chicken Momo (8pcs)", "category": "Roll & Momo", "price": 80, "available": true},
-      {"id": "M085", "name": "Tandoor Fry Momo (8pcs)", "category": "Roll & Momo", "price": 90, "available": true},
-      {"id": "M086", "name": "Veg Fry Momo (8pcs)", "category": "Roll & Momo", "price": 70, "available": true},
-      {"id": "M087", "name": "Chicken Stick (8pcs)", "category": "Roll & Momo", "price": 180, "available": true},
-      {"id": "M088", "name": "Chicken Kosha (Half)", "category": "Indian Gravy & Dal", "price": 90, "available": true},
-      {"id": "M089", "name": "Chicken Kosha (Full)", "category": "Indian Gravy & Dal", "price": 170, "available": true},
-      {"id": "M090", "name": "Chicken Curry (Half)", "category": "Indian Gravy & Dal", "price": 90, "available": true},
-      {"id": "M091", "name": "Chicken Curry (Full)", "category": "Indian Gravy & Dal", "price": 170, "available": true},
-      {"id": "M092", "name": "Chicken Do Pyaza (Half)", "category": "Indian Gravy & Dal", "price": 100, "available": true},
-      {"id": "M093", "name": "Chicken Do Pyaza (Full)", "category": "Indian Gravy & Dal", "price": 199, "available": true},
-      {"id": "M094", "name": "Kadai Chicken (Half)", "category": "Indian Gravy & Dal", "price": 90, "available": true},
-      {"id": "M095", "name": "Kadai Chicken (Full)", "category": "Indian Gravy & Dal", "price": 180, "available": true},
-      {"id": "M096", "name": "Chicken Vorta (Half)", "category": "Indian Gravy & Dal", "price": 90, "available": true},
-      {"id": "M097", "name": "Chicken Vorta (Full)", "category": "Indian Gravy & Dal", "price": 180, "available": true},
-      {"id": "M098", "name": "Chicken Handi (Half)", "category": "Indian Gravy & Dal", "price": 90, "available": true},
-      {"id": "M099", "name": "Chicken Handi (Full)", "category": "Indian Gravy & Dal", "price": 180, "available": true},
-      {"id": "M100", "name": "Chicken Tikka Masala", "category": "Indian Gravy & Dal", "price": 180, "available": true},
-      {"id": "M101", "name": "Chicken Butter Masala (Half)", "category": "Indian Gravy & Dal", "price": 120, "available": true},
-      {"id": "M102", "name": "Chicken Butter Masala (Full)", "category": "Indian Gravy & Dal", "price": 230, "available": true},
-      {"id": "M103", "name": "Chicken Rogan Josh (Half)", "category": "Indian Gravy & Dal", "price": 100, "available": true},
-      {"id": "M104", "name": "Chicken Rogan Josh (Full)", "category": "Indian Gravy & Dal", "price": 199, "available": true},
-      {"id": "M105", "name": "Steem Rice", "category": "Rice & Noodles", "price": 60, "available": true},
-      {"id": "M106", "name": "Jeera Rice", "category": "Rice & Noodles", "price": 70, "available": true},
-      {"id": "M107", "name": "Veg Pulao", "category": "Rice & Noodles", "price": 140, "available": true},
-      {"id": "M108", "name": "Kaju Pulao", "category": "Rice & Noodles", "price": 170, "available": true},
-      {"id": "M109", "name": "Kashmini Pulao", "category": "Rice & Noodles", "price": 190, "available": true},
-      {"id": "M110", "name": "Green Peas Pulao", "category": "Rice & Noodles", "price": 160, "available": true},
-      {"id": "M111", "name": "Basmati Pulao", "category": "Rice & Noodles", "price": 160, "available": true},
-      {"id": "M112", "name": "Chicken Pulao", "category": "Rice & Noodles", "price": 180, "available": true},
-      {"id": "M113", "name": "Mutton Pulao", "category": "Rice & Noodles", "price": 220, "available": true},
-      {"id": "M114", "name": "Chicken Biryani (Half)", "category": "Biryani", "price": 90, "available": true},
-      {"id": "M115", "name": "Chicken Biryani (Full)", "category": "Biryani", "price": 140, "available": true},
-      {"id": "M116", "name": "Chicken Hyderabadi Biryani (Half)", "category": "Biryani", "price": 120, "available": true},
-      {"id": "M117", "name": "Chicken Hyderabadi Biryani (Full)", "category": "Biryani", "price": 180, "available": true},
-      {"id": "M118", "name": "Chicken Tikka Biryani (Half)", "category": "Biryani", "price": 100, "available": true},
-      {"id": "M119", "name": "Chicken Tikka Biryani (Full)", "category": "Biryani", "price": 160, "available": true},
-      {"id": "M120", "name": "Egg Biryani (Half)", "category": "Biryani", "price": 80, "available": true},
-      {"id": "M121", "name": "Egg Biryani (Full)", "category": "Biryani", "price": 100, "available": true},
-      {"id": "M122", "name": "Aloo Biryani (Half)", "category": "Biryani", "price": 70, "available": true},
-      {"id": "M123", "name": "Aloo Biryani (Full)", "category": "Biryani", "price": 90, "available": true},
-      {"id": "M124", "name": "Paneer Tikka Biryani (Half)", "category": "Biryani", "price": 90, "available": true},
-      {"id": "M125", "name": "Paneer Tikka Biryani (Full)", "category": "Biryani", "price": 140, "available": true},
-      {"id": "M126", "name": "Mutton Biryani (Half)", "category": "Biryani", "price": 140, "available": true},
-      {"id": "M127", "name": "Mutton Biryani (Full)", "category": "Biryani", "price": 240, "available": true},
-      {"id": "M128", "name": "Chicken Pizza", "category": "Pizza & Burger", "price": 220, "available": true},
-      {"id": "M129", "name": "Chicken Burger", "category": "Pizza & Burger", "price": 100, "available": true},
-      {"id": "M130", "name": "Chicken Club Sandwich", "category": "Pizza & Burger", "price": 130, "available": true}
-    ];
+    const DEFAULT_MS_CAFE_MENU = [];
 
     const NAV_ITEMS = [
       { id: 'dashboard', label: 'Dashboard', icon: 'home' },
@@ -777,6 +670,7 @@
           const base = createInitialState();
           if (!parsed || parsed.version !== STATE_VERSION) {
             const fresh = createInitialState();
+            fresh.menu = [];
             if (parsed && parsed.authCredentials) fresh.authCredentials = parsed.authCredentials;
             if (parsed && parsed.settings) {
               fresh.settings = {
@@ -800,7 +694,7 @@
           return {
             ...base,
             ...parsed,
-            menu: (Array.isArray(parsed.menu) && parsed.menu.length > 0) ? parsed.menu : base.menu,
+            menu: Array.isArray(parsed.menu) ? parsed.menu : [],
             authSession: { ...base.authSession, ...(parsed.authSession || {}) },
             authCredentials: { ...base.authCredentials, ...(parsed.authCredentials || {}) },
             kotPrintStats: {
@@ -887,6 +781,7 @@
               if (Array.isArray(state.staff)) state.staff = state.staff.map(normalizeStaffRecord);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               renderAll();
+              if (!isPosSessionUnlocked) refreshAuthModalLive();
             }
           }
         };
@@ -898,16 +793,15 @@
             state = { ...createInitialState(), ...incoming, version: STATE_VERSION };
             if (Array.isArray(state.staff)) state.staff = state.staff.map(normalizeStaffRecord);
             renderAll();
+            if (!isPosSessionUnlocked) refreshAuthModalLive();
           }
         }
       });
-      if (state.settings.firebaseDbUrl) {
-        setInterval(() => {
-          if (!state.settings.simulateOffline && isPosSessionUnlocked) {
-            pullFromFirebase().catch(() => {});
-          }
-        }, 6000);
-      }
+      setInterval(() => {
+        if (state.settings.firebaseDbUrl && !state.settings.simulateOffline) {
+          pullFromFirebase().catch(() => {});
+        }
+      }, 2000);
     }
 
     function getFirebaseEndpoint() {
@@ -927,17 +821,59 @@
       });
     }
 
+    function refreshAuthModalLive() {
+      const authModal = document.getElementById('auth-modal');
+      if (!authModal || authModal.classList.contains('hidden')) return;
+      const staffSel = document.getElementById('auth-staff-member');
+      const prevSelected = staffSel ? staffSel.value : '';
+      const activeStaff = state.staff.filter(s => s.active !== false);
+      if (staffSel) {
+        staffSel.innerHTML = activeStaff.length
+          ? activeStaff.map(s => `<option value="${s.name}">${s.name} — ${s.role}</option>`).join('')
+          : `<option value="">No active staff added yet</option>`;
+        if (prevSelected && activeStaff.some(s => s.name === prevSelected)) {
+          staffSel.value = prevSelected;
+        }
+      }
+      onAuthRoleChange();
+    }
+
     async function pullFromFirebase() {
       const url = getFirebaseEndpoint();
       if (!url) return;
-      const res = await fetch(url);
+      const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) return;
       const remote = await res.json();
       if (remote && remote.updatedAt && remote.updatedAt > state.updatedAt) {
-        state = { ...createInitialState(), ...remote, version: STATE_VERSION };
+        const keepCurrentSession = { ...state.authSession };
+        const keepActiveView = state.activeView;
+        const keepCart = [...state.cart];
+
+        state = {
+          ...createInitialState(),
+          ...remote,
+          version: STATE_VERSION,
+          authSession: isPosSessionUnlocked ? keepCurrentSession : (remote.authSession || { role: 'Admin', userName: 'Admin', title: 'Owner' }),
+          activeView: isPosSessionUnlocked ? keepActiveView : 'dashboard',
+          cart: isPosSessionUnlocked && keepCart.length > 0 ? keepCart : (remote.cart || [])
+        };
         if (Array.isArray(state.staff)) state.staff = state.staff.map(normalizeStaffRecord);
+
+        if (isPosSessionUnlocked && state.authSession.role === 'Staff') {
+          const activeMember = state.staff.find(s => s.name === state.authSession.userName);
+          if (!activeMember || activeMember.active === false) {
+            isPosSessionUnlocked = false;
+            applySessionGateState();
+            openAuthModal();
+            showToast('Admin updated access — please login again');
+          }
+        }
+
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderAll();
+        if (!isPosSessionUnlocked) {
+          refreshAuthModalLive();
+        }
       }
     }
 
@@ -1289,7 +1225,7 @@
                 type="text"
                 value="${posSearchQuery}"
                 oninput="handlePosSearchInput(this.value)"
-                placeholder="Search dish (e.g. Biryani, Momo, Roll)..."
+                placeholder="Search dish..."
                 class="w-full sm:w-64 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
@@ -1300,6 +1236,7 @@
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[60vh] overflow-y-auto pr-1">
+              ${filteredMenu.length === 0 ? `<div class="col-span-full py-10 text-center text-xs text-slate-400">No menu items added yet. Go to <strong>Menu &amp; Price</strong> to add items category-wise.</div>` : ''}
               ${filteredMenu.map(item => `
                 <button onclick="addToCart('${item.id}')" class="card-elevated p-3 text-left hover:border-amber-400 transition flex flex-col justify-between gap-2">
                   <div>
@@ -1764,25 +1701,60 @@
       closeBillDeleteModal();
     }
 
+    let menuFilterCategory = 'All';
+
+    function setMenuFilterCategory(cat) {
+      menuFilterCategory = cat;
+      renderAll();
+    }
+
     function renderMenuView() {
+      const filtered = menuFilterCategory === 'All'
+        ? state.menu
+        : state.menu.filter(item => item.category === menuFilterCategory);
+
       return `
         <div class="card-surface p-4 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div><h2 class="text-base font-bold text-white">Menu &amp; Price Management (${state.menu.length} Items)</h2><p class="text-xs text-slate-400">Add new menu items, edit exact ₹ rates, or remove dishes.</p></div>
-            <div class="flex flex-wrap gap-2">
-              <input id="new-menu-name" type="text" placeholder="Dish Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-              <select id="new-menu-cat" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">${CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join('')}</select>
-              <input id="new-menu-price" type="number" placeholder="Rate ₹" class="w-24 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
-              <button onclick="addMenuItem()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">+ Add Dish</button>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Category-Wise Menu &amp; Price Setup (${state.menu.length} Items)</h2>
+              <p class="text-xs text-slate-400">Add your own dishes category-wise with exact ₹ price.</p>
             </div>
           </div>
-          <div class="overflow-x-auto max-h-[68vh]">
-            <table class="w-full text-left text-xs">
-              <thead><tr class="border-b border-slate-800 text-slate-400"><th class="py-2 pr-3">Code</th><th class="py-2 px-3">Dish Name</th><th class="py-2 px-3">Category</th><th class="py-2 px-3">Rate (₹)</th><th class="py-2 pl-3 text-right">Actions</th></tr></thead>
-              <tbody class="divide-y divide-slate-800/70">
-                ${state.menu.map(m => `<tr><td class="py-2 pr-3 text-slate-400">${m.id}</td><td class="py-2 px-3 font-bold text-white">${m.name}</td><td class="py-2 px-3 text-slate-300">${m.category}</td><td class="py-2 px-3"><input id="rate-input-${m.id}" type="number" value="${m.price}" class="w-20 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-emerald-300 font-bold" /></td><td class="py-2 pl-3 text-right whitespace-nowrap space-x-1"><button onclick="saveDishRate('${m.id}')" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold">Save Rate</button><button onclick="adjustDishPrice('${m.id}', 10)" class="px-2 py-1 rounded bg-slate-800 text-amber-300 font-bold">+₹10</button><button onclick="removeMenuItem('${m.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold">Remove</button></td></tr>`).join('')}
-              </tbody>
-            </table>
+
+          <div class="card-elevated p-3.5 space-y-3 text-xs">
+            <div class="font-bold text-amber-300">Add New Menu Item (Category-Wise)</div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <select id="new-menu-cat" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold">
+                ${CATEGORIES.map(c => `<option value="${c.id}" ${menuFilterCategory === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+              </select>
+              <input id="new-menu-name" type="text" placeholder="Item Name" class="flex-1 min-w-[200px] bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <input id="new-menu-price" type="number" placeholder="Price ₹" class="w-28 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <button onclick="addMenuItem()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">+ Add Item</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="setMenuFilterCategory('All')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${menuFilterCategory === 'All' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'}">All (${state.menu.length})</button>
+            ${CATEGORIES.map(c => {
+              const cnt = state.menu.filter(x => x.category === c.id).length;
+              return `<button onclick="setMenuFilterCategory('${c.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${menuFilterCategory === c.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'}">${c.label} (${cnt})</button>`;
+            }).join('')}
+          </div>
+
+          <div class="overflow-x-auto max-h-[60vh]">
+            ${filtered.length === 0 ? `
+              <div class="py-10 text-center text-xs text-slate-400">
+                No menu items in this category yet. Select a category above, enter <strong>Item Name</strong> and <strong>Price ₹</strong>, and click <strong>+ Add Item</strong>.
+              </div>
+            ` : `
+              <table class="w-full text-left text-xs">
+                <thead><tr class="border-b border-slate-800 text-slate-400"><th class="py-2 pr-3">Code</th><th class="py-2 px-3">Category</th><th class="py-2 px-3">Item Name</th><th class="py-2 px-3">Price (₹)</th><th class="py-2 pl-3 text-right">Actions</th></tr></thead>
+                <tbody class="divide-y divide-slate-800/70">
+                  ${filtered.map(m => `<tr><td class="py-2 pr-3 text-slate-400">${m.id}</td><td class="py-2 px-3 text-amber-300 font-semibold">${m.category}</td><td class="py-2 px-3 font-bold text-white">${m.name}</td><td class="py-2 px-3"><input id="rate-input-${m.id}" type="number" value="${m.price}" class="w-20 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-emerald-300 font-bold" /></td><td class="py-2 pl-3 text-right whitespace-nowrap space-x-1"><button onclick="saveDishRate('${m.id}')" class="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold">Save Rate</button><button onclick="adjustDishPrice('${m.id}', 10)" class="px-2 py-1 rounded bg-slate-800 text-amber-300 font-bold">+₹10</button><button onclick="removeMenuItem('${m.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold">Remove</button></td></tr>`).join('')}
+                </tbody>
+              </table>
+            `}
           </div>
         </div>
       `;
@@ -1885,7 +1857,7 @@
           </div>
 
           <div class="card-elevated p-3 flex flex-wrap gap-2 items-center text-xs">
-            <input id="new-inv-name" type="text" placeholder="Stock Item Name (e.g. Chicken Biryani / Chicken)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+            <input id="new-inv-name" type="text" placeholder="Stock Item Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
             <select id="new-inv-menu-link" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white max-w-[210px]">
               <option value="">Auto-Match by Name (or Link Dish)</option>
               ${state.menu.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}
@@ -2546,7 +2518,7 @@
       setTimeout(() => { const p = document.getElementById('auth-password-input'); if (p) p.focus(); }, 50);
     }
 
-    function closeAuthModal() { if (!isPosSessionUnlocked) { showToast('Please enter password to unlock POS'); return; } document.getElementById('auth-modal').classList.add('hidden'); }
+    function closeAuthModal() { if (!isPosSessionUnlocked) { showToast('Please enter password or Gmail OTP to unlock POS'); return; } document.getElementById('auth-modal').classList.add('hidden'); }
 
     function onAuthRoleChange() {
       const role = document.getElementById('auth-role-select').value;
@@ -2578,6 +2550,105 @@
       document.getElementById('auth-modal').classList.add('hidden');
       renderAll();
       showToast(`Logged in as ${state.authSession.userName} (${state.authSession.role})`);
+    }
+
+    const GMAIL_OTP_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxQEyvqEOIMtqqT_ImDHUQuG4ZEu9j2aO4uj6m73FHtNoVxSMGWNAB8RggxTAEL_p7C0dA/exec';
+    let currentAuthMode = 'password';
+
+    function switchAuthMode(mode) {
+      currentAuthMode = mode;
+      const isOtp = mode === 'otp';
+      document.getElementById('auth-password-section').classList.toggle('hidden', isOtp);
+      document.getElementById('auth-otp-section').classList.toggle('hidden', !isOtp);
+      const tabPwd = document.getElementById('auth-tab-password');
+      const tabOtp = document.getElementById('auth-tab-otp');
+      if (tabPwd) {
+        tabPwd.className = isOtp
+          ? 'py-2 rounded-xl font-bold border bg-slate-800 text-slate-300 border-slate-700'
+          : 'py-2 rounded-xl font-extrabold border bg-amber-500 text-slate-950 border-amber-400';
+      }
+      if (tabOtp) {
+        tabOtp.className = isOtp
+          ? 'py-2 rounded-xl font-extrabold border bg-amber-500 text-slate-950 border-amber-400'
+          : 'py-2 rounded-xl font-bold border bg-slate-800 text-slate-300 border-slate-700';
+      }
+    }
+
+    async function requestGmailOtpForLogin() {
+      const emailEl = document.getElementById('auth-otp-email');
+      const statusEl = document.getElementById('auth-otp-status');
+      const btnEl = document.getElementById('send-otp-btn');
+      const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+      if (!email || !email.includes('@')) {
+        showToast('Enter a valid Gmail address');
+        return;
+      }
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Sending...'; }
+      if (statusEl) statusEl.textContent = 'Sending 6-digit OTP to Gmail...';
+      try {
+        const res = await fetch(GMAIL_OTP_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'send_otp',
+            email: email,
+            brand: (state.settings && state.settings.cafeName) || 'MS CAFE & RESTAURANT'
+          })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          if (statusEl) statusEl.textContent = `OTP sent to ${email} (valid for 5 mins)`;
+          showToast('OTP sent to Gmail');
+        } else {
+          if (statusEl) statusEl.textContent = (data && data.message) || 'Could not send OTP';
+          showToast((data && data.message) || 'OTP send failed');
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Network error sending OTP';
+        showToast('Error sending OTP');
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Send OTP'; }
+      }
+    }
+
+    async function verifyGmailOtpAndUnlock() {
+      const emailEl = document.getElementById('auth-otp-email');
+      const otpEl = document.getElementById('auth-otp-code');
+      const statusEl = document.getElementById('auth-otp-status');
+      const email = emailEl ? emailEl.value.trim().toLowerCase() : '';
+      const otp = otpEl ? otpEl.value.trim() : '';
+      if (!email || !otp) {
+        showToast('Enter Gmail address and 6-digit OTP');
+        return;
+      }
+      if (statusEl) statusEl.textContent = 'Verifying OTP...';
+      try {
+        const res = await fetch(GMAIL_OTP_SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'verify_otp',
+            email: email,
+            otp: otp
+          })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          state.authSession = { role: 'Admin', userName: 'Admin', title: 'Owner' };
+          isPosSessionUnlocked = true;
+          saveState(true);
+          applySessionGateState();
+          document.getElementById('auth-modal').classList.add('hidden');
+          renderAll();
+          showToast('OTP verified — POS unlocked');
+        } else {
+          if (statusEl) statusEl.textContent = (data && data.message) || 'Invalid or expired OTP';
+          showToast((data && data.message) || 'Invalid OTP');
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Error verifying OTP';
+        showToast('OTP verification failed');
+      }
     }
 
     function openBluetoothPrinterModal() {
@@ -2798,11 +2869,11 @@
         type: 'Dine In',
         table: 'T1',
         payment: 'Cash',
-        items: 'Chicken Biryani (Full) x1',
-        itemLines: [{ name: 'Chicken Biryani (Full)', qty: 1, rate: 140, amount: 140 }],
-        subtotal: 140,
+        items: 'Sample Item x1',
+        itemLines: [{ name: 'Sample Item', qty: 1, rate: 100, amount: 100 }],
+        subtotal: 100,
         gst: 0,
-        amount: 140,
+        amount: 100,
         time: 'Now',
         date: state.selectedDate
       };
@@ -3002,11 +3073,13 @@
 
     function renderAll() { renderHeaderAndStatus(); renderSidebar(); renderView(); applySessionGateState(); }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       initSyncChannel();
       registerShortcuts();
       renderAll();
       openAuthModal();
+      await pullFromFirebase().catch(() => {});
+      refreshAuthModalLive();
     });
   </script>
 </body>
