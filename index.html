@@ -506,6 +506,7 @@
         authSession: { role: 'Admin', userName: 'Admin', title: 'Owner' },
         authCredentials: { adminPassword: '', staffPassword: '' },
         kotPrintStats: { totalPrints: 0, history: [] },
+        customCategories: [],
         tableOrders: {},
         billDeletionLogs: [],
         cart: [],
@@ -707,6 +708,7 @@
             inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
             customers: Array.isArray(parsed.customers) ? parsed.customers : [],
             staff: Array.isArray(parsed.staff) ? parsed.staff.map(normalizeStaffRecord) : [],
+            customCategories: Array.isArray(parsed.customCategories) ? parsed.customCategories : [],
             tableOrders: { ...base.tableOrders, ...(parsed.tableOrders || {}) },
             metrics: { ...base.metrics, ...(parsed.metrics || {}) },
             hourlySalesToday: { ...base.hourlySalesToday, ...(parsed.hourlySalesToday || {}) },
@@ -799,6 +801,7 @@
       return {
         totalSales,
         totalOrders: dayOrders.length,
+        totalBillPrints: dayOrders.length,
         dineIn,
         takeaway,
         delivery,
@@ -810,6 +813,78 @@
         kotCount: dayOrders.filter(o => o.status === 'In Kitchen' || o.status === 'Preparing').length,
         kotPrintTotal: dayKotPrints || ((state.kotPrintStats && state.kotPrintStats.totalPrints) || 0)
       };
+    }
+
+    function getAllCategories() {
+      const extra = Array.isArray(state.customCategories) ? state.customCategories : [];
+      return [...CATEGORIES, ...extra];
+    }
+
+    function addCustomMenuCategory() {
+      const inp = document.getElementById('new-menu-category-name');
+      const catName = inp ? inp.value.trim() : '';
+      if (!catName) { showToast('Enter category name'); return; }
+      if (!Array.isArray(state.customCategories)) state.customCategories = [];
+      const exists = getAllCategories().some(c => (c.id || c.label || '').toLowerCase() === catName.toLowerCase());
+      if (exists) { showToast('Category already exists'); return; }
+      state.customCategories.push({
+        id: catName,
+        label: catName,
+        img: `https://placehold.co/320x180/1e293b/fbbf24?text=${encodeURIComponent(catName)}`
+      });
+      if (inp) inp.value = '';
+      saveState(true);
+      renderAll();
+      showToast(`Category "${catName}" added`);
+    }
+
+    function addTableFromAdminPanel() {
+      if (!isAdminRole()) { showToast('Admin access required to add table'); return; }
+      const inp = document.getElementById('admin-new-table-id');
+      let rawId = inp ? inp.value.trim() : '';
+      if (!rawId) {
+        const nextNum = (state.tables ? state.tables.length : 0) + 1;
+        rawId = 'T' + nextNum;
+      }
+      const cleanId = rawId.toUpperCase();
+      if (state.tables.some(t => t.id.toUpperCase() === cleanId)) {
+        showToast(`Table ${cleanId} already exists`);
+        return;
+      }
+      state.tables.push({ id: cleanId, status: 'Available', elapsedMin: 0, guest: '', amount: 0 });
+      if (inp) inp.value = '';
+      saveState(true);
+      renderAll();
+      showToast(`Table ${cleanId} added`);
+    }
+
+    function printAllTodayBillsSummary() {
+      const dKey = state.selectedDate || getTodayLocalDateString();
+      const dayOrders = (state.orders || []).filter(o => (o.date || getTodayLocalDateString()) === dKey);
+      if (dayOrders.length === 0) {
+        showToast('No bills to print today');
+        return;
+      }
+      const totalAmt = dayOrders.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+      const summaryOrder = {
+        id: `ALL-${dayOrders.length}`,
+        type: 'Daily Summary',
+        table: '-',
+        payment: 'All Modes',
+        items: dayOrders.map(o => `${o.id} (${o.type}) x1`).join(', '),
+        itemLines: dayOrders.map(o => ({
+          name: `${o.id} [${o.type}]`,
+          qty: 1,
+          rate: Number(o.amount) || 0,
+          amount: Number(o.amount) || 0
+        })),
+        subtotal: totalAmt,
+        gst: 0,
+        amount: totalAmt,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        date: dKey
+      };
+      openPrintBillForOrder(summaryOrder);
     }
 
     function getComputedMetrics() {
@@ -1137,11 +1212,11 @@
             <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.kotPrintTotal}</div>
             <div class="text-[11px] text-rose-200/80">${m.kotCount} Active in Kitchen</div>
           </div>
-          <div class="kpi-mint rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px]">
-            <div class="flex items-center justify-between text-xs font-semibold text-emerald-100/90"><span>Today's Profit</span><span class="w-6 h-6 rounded-lg bg-emerald-400/20 flex items-center justify-center text-emerald-300 font-bold">₹</span></div>
-            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${formatINR(m.profit)}</div>
-            <div class="text-[11px] text-emerald-300">Net Margin</div>
-          </div>
+          <button onclick="printAllTodayBillsSummary()" class="kpi-mint rounded-2xl p-3.5 flex flex-col justify-between min-h-[96px] text-left hover:brightness-110 transition">
+            <div class="flex items-center justify-between w-full text-xs font-semibold text-emerald-100/90"><span>Total Bill Print</span><span class="w-6 h-6 rounded-lg bg-emerald-400/20 flex items-center justify-center text-emerald-300 font-bold">PR</span></div>
+            <div class="text-xl sm:text-2xl font-extrabold text-white mt-1">${m.totalBillPrints}</div>
+            <div class="text-[11px] text-emerald-300">Print All Bills (${formatINR(m.totalSales)})</div>
+          </button>
         </section>
 
         <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
@@ -1208,7 +1283,7 @@
             <button onclick="navigateTo('menu')" class="text-xs font-semibold text-slate-300 hover:text-amber-400">View All →</button>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-            ${CATEGORIES.map(cat => `<button onclick="openCategoryInPos('${cat.id}')" class="cat-card text-left group"><img src="${cat.img}" alt="${cat.label}" onerror="this.onerror=null;this.src='https://placehold.co/320x180/1e293b/fbbf24?text=MS+Cafe';" /><div class="cat-overlay"><span class="text-xs font-bold text-white leading-tight group-hover:text-amber-300">${cat.label}</span></div></button>`).join('')}
+            ${getAllCategories().map(cat => `<button onclick="openCategoryInPos('${cat.id}')" class="cat-card text-left group"><img src="${cat.img}" alt="${cat.label}" onerror="this.onerror=null;this.src='https://placehold.co/320x180/1e293b/fbbf24?text=MS+Cafe';" /><div class="cat-overlay"><span class="text-xs font-bold text-white leading-tight group-hover:text-amber-300">${cat.label}</span></div></button>`).join('')}
           </div>
         </section>
       `;
@@ -1278,7 +1353,7 @@
 
             <div class="flex flex-wrap gap-1.5">
               <button onclick="setPosCategory('All')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.selectedCategory === 'All' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'}">All</button>
-              ${CATEGORIES.map(c => `<button onclick="setPosCategory('${c.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.selectedCategory === c.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'}">${c.label}</button>`).join('')}
+              ${getAllCategories().map(c => `<button onclick="setPosCategory('${c.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.selectedCategory === c.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'}">${c.label}</button>`).join('')}
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[60vh] overflow-y-auto pr-1">
@@ -1363,9 +1438,10 @@
               <div class="flex justify-between text-slate-300"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
               <div class="flex justify-between text-slate-300"><span>GST (${state.settings.taxPercent || 0}%)</span><span>${formatINR(gst)}</span></div>
               <div class="flex justify-between text-base font-extrabold text-amber-400"><span>Grand Total</span><span>${formatINR(grandTotal)}</span></div>
-              <div class="grid grid-cols-2 gap-2.5 pt-1">
-                <button onclick="submitPosOrder('In Kitchen')" class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">Send &amp; Print KOT</button>
-                <button onclick="submitPosOrder('Completed')" class="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">Settle &amp; Print Bill (F8)</button>
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button onclick="submitPosOrder('In Kitchen')" class="py-2.5 px-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">Send &amp; Print KOT</button>
+                <button onclick="submitPosOrder('Completed', { skipPrintPreview: true })" class="py-2.5 px-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs">Save Bill</button>
+                <button onclick="submitPosOrder('Completed')" class="py-2.5 px-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">Settle &amp; Print (F8)</button>
               </div>
             </div>
           </div>
@@ -1489,7 +1565,7 @@
       return deductedSummary;
     }
 
-    function submitPosOrder(initialStatus) {
+    function submitPosOrder(initialStatus, opts = {}) {
       if (state.cart.length === 0) { showToast('Add items to cart first'); return; }
       const subtotal = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
       const gst = Math.round((subtotal * (Number(state.settings.taxPercent) || 0)) / 100);
@@ -1577,17 +1653,28 @@
         state.posCustomerName = '';
         saveState(true);
         renderAll();
-        showToast(`Bill ${orderId} settled (${formatINR(total)})${stockNote}`);
-        openPrintBillForOrder(newOrder);
+        if (opts && opts.skipPrintPreview) {
+          showToast(`Bill ${orderId} saved (${formatINR(total)} • ${payMethod})${stockNote}`);
+        } else {
+          showToast(`Bill ${orderId} settled (${formatINR(total)})${stockNote}`);
+          openPrintBillForOrder(newOrder);
+        }
       }
     }
 
     function renderTablesView() {
+      const admin = isAdminRole();
       return `
         <div class="card-surface p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div><h2 class="text-base font-bold text-white">Table Management (10 Tables)</h2><p class="text-xs text-slate-400">Tap "POS Order" to add/remove items on an occupied table, or cycle status.</p></div>
-            <button onclick="quickStartOrder('Dine In')" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">+ Open POS</button>
+            <div><h2 class="text-base font-bold text-white">Table Management (${state.tables.length} Tables)</h2><p class="text-xs text-slate-400">Tap "POS Order" to add/remove items on an occupied table, or cycle status.</p></div>
+            <div class="flex flex-wrap items-center gap-2">
+              ${admin ? `
+                <input id="admin-new-table-id" type="text" placeholder="Table No (e.g. T11)" class="w-32 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                <button onclick="addTableFromAdminPanel()" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">+ Add Table</button>
+              ` : ''}
+              <button onclick="quickStartOrder('Dine In')" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">+ Open POS</button>
+            </div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
             ${state.tables.map(t => {
@@ -1774,10 +1861,17 @@
           </div>
 
           <div class="card-elevated p-3.5 space-y-3 text-xs">
-            <div class="font-bold text-amber-300">Add New Menu Item (Category-Wise)</div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-bold text-amber-300">Add New Category</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="new-menu-category-name" type="text" placeholder="New Category Name (e.g. Beverages / Dessert)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+                <button onclick="addCustomMenuCategory()" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold">+ Add Category</button>
+              </div>
+            </div>
+            <div class="font-bold text-amber-300 pt-2 border-t border-slate-800">Add New Menu Item (Category-Wise)</div>
             <div class="flex flex-wrap gap-2 items-center">
               <select id="new-menu-cat" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold">
-                ${CATEGORIES.map(c => `<option value="${c.id}" ${menuFilterCategory === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+                ${getAllCategories().map(c => `<option value="${c.id}" ${menuFilterCategory === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
               </select>
               <input id="new-menu-name" type="text" placeholder="Item Name (e.g. Chicken Biryani Half)" class="flex-1 min-w-[200px] bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
               <input id="new-menu-price" type="number" placeholder="Price ₹" class="w-28 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
@@ -1787,7 +1881,7 @@
 
           <div class="flex flex-wrap items-center gap-1.5">
             <button onclick="setMenuFilterCategory('All')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${menuFilterCategory === 'All' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'}">All (${state.menu.length})</button>
-            ${CATEGORIES.map(c => {
+            ${getAllCategories().map(c => {
               const cnt = state.menu.filter(x => x.category === c.id).length;
               return `<button onclick="setMenuFilterCategory('${c.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${menuFilterCategory === c.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:text-white'}">${c.label} (${cnt})</button>`;
             }).join('')}
