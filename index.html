@@ -1124,6 +1124,13 @@
       }
     }
 
+    function getTableOccupiedMinutes(t) {
+      if (!t || t.status !== 'Occupied') return 0;
+      const since = Number(t.occupiedSince) || 0;
+      if (!since) return 0;
+      return Math.max(0, Math.floor((Date.now() - since) / 60000));
+    }
+
     function persistCurrentCartToTableIfDineIn() {
       if (state.posOrderType !== 'Dine In' || !state.posTableId) return;
       const tbl = state.tables.find(t => t.id === state.posTableId);
@@ -1139,7 +1146,7 @@
           startedAt: prev.startedAt || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           items: state.cart.map(i => ({ ...i }))
         };
-        if (tbl) { tbl.status = 'Occupied'; tbl.elapsedMin = tbl.elapsedMin || 5; tbl.guest = state.posCustomerName || tbl.guest || 'Dine-In Guest'; tbl.amount = subtotal + gst; }
+        if (tbl) { if (tbl.status !== 'Occupied' || !tbl.occupiedSince) tbl.occupiedSince = Date.now(); tbl.status = 'Occupied'; tbl.elapsedMin = getTableOccupiedMinutes(tbl); tbl.guest = state.posCustomerName || tbl.guest || 'Dine-In Guest'; tbl.amount = subtotal + gst; }
       } else {
         delete state.tableOrders[state.posTableId];
         if (tbl && tbl.status === 'Occupied') { tbl.status = 'Available'; tbl.elapsedMin = 0; tbl.amount = 0; }
@@ -1250,7 +1257,7 @@
             <div class="grid grid-cols-5 gap-2">
               ${state.tables.map(t => {
                 const styleClass = t.status === 'Occupied' ? 'tbl-occupied' : t.status === 'Reserved' ? 'tbl-reserved' : 'tbl-available';
-                const subText = t.status === 'Occupied' ? `${t.elapsedMin || 15} min` : t.status === 'Reserved' ? (t.guest || '7:00 PM') : '';
+                const subText = t.status === 'Occupied' ? `${getTableOccupiedMinutes(t)} min` : t.status === 'Reserved' ? (t.guest || '7:00 PM') : '';
                 return `<button onclick="handleDashboardTableClick('${t.id}')" class="${styleClass} rounded-xl p-2 text-center hover:brightness-110 transition flex flex-col items-center justify-center min-h-[68px]" title="${t.id} - ${t.status}"><span class="text-sm font-extrabold text-white">${t.id}</span><span class="text-[11px] font-semibold ${t.status === 'Occupied' ? 'text-rose-200' : t.status === 'Reserved' ? 'text-amber-200' : 'text-emerald-200'}">${t.status}</span>${subText ? `<span class="text-[10px] text-slate-300/80 mt-0.5">${subText}</span>` : ''}</button>`;
               }).join('')}
             </div>
@@ -1575,6 +1582,44 @@
     let _isSubmittingPosOrder = false;
     let _lastOrderSubmitMeta = { fingerprint: '', at: 0 };
 
+    function printCurrentCartKotOnly() {
+      if (!Array.isArray(state.cart) || state.cart.length === 0) {
+        showToast('Add menu items first to print KOT token');
+        return;
+      }
+      const subtotal = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const gst = Math.round((subtotal * (Number(state.settings.taxPercent) || 0)) / 100);
+      const total = subtotal + gst;
+      const itemsText = state.cart.map(c => `${c.name} x${c.qty}`).join(', ');
+      const itemLines = state.cart.map(c => ({ name: c.name, qty: c.qty, rate: c.price, amount: c.price * c.qty }));
+      const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const tableLabel = state.posOrderType === 'Dine In' ? state.posTableId : state.posOrderType;
+      const kotOrderObj = {
+        id: 'KOT-TOKEN',
+        type: state.posOrderType,
+        table: tableLabel,
+        items: itemsText,
+        itemLines,
+        subtotal,
+        gst,
+        amount: total,
+        status: 'Completed',
+        payment: state.posPaymentMethod || 'Cash',
+        time: timeNow,
+        date: state.selectedDate || getTodayLocalDateString()
+      };
+      const kotNo = recordKotPrint(kotOrderObj);
+      kotOrderObj._kotNo = kotNo;
+      saveState(true);
+      openPrintKotForOrder(kotOrderObj, kotNo);
+      showToast(`KOT Token ${kotNo} ready to print`);
+      if (btSession.connected || btSession.device) {
+        sendOrderToBluetoothSC588(kotOrderObj, 'KOT').catch(() => {});
+      } else {
+        setTimeout(() => { try { window.print(); } catch (e) {} }, 120);
+      }
+    }
+
     function submitPosOrder(initialStatus = 'Completed', opts = {}) {
       if (_isSubmittingPosOrder) return;
       if (!Array.isArray(state.cart) || state.cart.length === 0) { showToast('Add items to cart first'); return; }
@@ -1701,8 +1746,8 @@
       if (!t) return;
       const order = ['Available', 'Occupied', 'Reserved'];
       t.status = order[(order.indexOf(t.status) + 1) % order.length];
-      if (t.status === 'Available') { t.elapsedMin = 0; t.amount = 0; t.guest = ''; delete state.tableOrders[id]; }
-      else if (!t.elapsedMin) t.elapsedMin = 10;
+      if (t.status === 'Available') { t.elapsedMin = 0; t.occupiedSince = 0; t.amount = 0; t.guest = ''; delete state.tableOrders[id]; }
+      else if (t.status === 'Occupied') { if (!t.occupiedSince) t.occupiedSince = Date.now(); t.elapsedMin = getTableOccupiedMinutes(t); }
       saveState(true);
       renderAll();
     }
@@ -3096,7 +3141,7 @@
           <div class="text-[11px] font-extrabold bg-slate-900 text-white py-0.5 mt-1">KITCHEN ORDER TICKET</div>
         </div>
         <div class="flex justify-between text-[11px] mb-0.5">
-          <span>KOT: <strong>${kotNo}</strong></span>
+          <span>Token: <strong>${kotNo}</strong></span>
           <span>Order: <strong>${order.id}</strong></span>
         </div>
         <div class="flex justify-between text-[11px] border-b border-dashed border-slate-400 pb-1.5 mb-2">
