@@ -469,7 +469,7 @@
       { id: 'Pizza & Burger', label: 'Pizza & Burger', img: 'https://placehold.co/320x180/1e293b/fb7185?text=Pizza+%26+Burger' }
     ];
 
-    const DEFAULT_MS_CAFE_MENU = [];
+        const DEFAULT_MS_CAFE_MENU = [];
 
     const NAV_ITEMS = [
       { id: 'dashboard', label: 'Dashboard', icon: 'home' },
@@ -494,7 +494,7 @@
         version: STATE_VERSION,
         updatedAt: Date.now(),
         activeView: 'dashboard',
-        selectedDate: '2026-11-28',
+        selectedDate: getTodayLocalDateString(),
         branch: 'MS Cafe (Main Branch)',
         chartRange: 'Today',
         selectedCategory: 'All',
@@ -755,20 +755,65 @@
       showToast._timer = setTimeout(() => { el.classList.add('hidden'); }, 3000);
     }
 
-    function getComputedMetrics() {
-      const m = state.metrics;
+    function getTodayLocalDateString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function computeMetricsForDate(targetDate) {
+      const dKey = targetDate || getTodayLocalDateString();
+      const dayOrders = (state.orders || []).filter(o => (o.date || getTodayLocalDateString()) === dKey);
+      const dayExpenses = (state.expenses || []).filter(e => (e.date || getTodayLocalDateString()) === dKey);
+      const dayPurchases = (state.purchases || []).filter(p => (p.date || getTodayLocalDateString()) === dKey);
+
+      let totalSales = 0;
+      let cashTotal = 0;
+      let onlineTotal = 0;
+      let dineIn = 0;
+      let takeaway = 0;
+      let delivery = 0;
+      let estProfit = 0;
+
+      dayOrders.forEach(o => {
+        const amt = Number(o.amount) || 0;
+        totalSales += amt;
+        estProfit += Math.round(amt * 0.26);
+        if (o.payment === 'Cash') cashTotal += amt;
+        else if (o.payment === 'UPI' || o.payment === 'Card') onlineTotal += amt;
+        if (o.type === 'Dine In') dineIn += 1;
+        else if (o.type === 'Takeaway') takeaway += 1;
+        else if (o.type === 'Delivery') delivery += 1;
+      });
+
+      const expSum = dayExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const purSum = dayPurchases.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      const netProfit = estProfit - expSum;
+
+      const dayKotPrints = (state.kotPrintStats && Array.isArray(state.kotPrintStats.history))
+        ? state.kotPrintStats.history.filter(h => (h.date || dKey) === dKey).length
+        : 0;
+
       return {
-        totalSales: m.baseSales + m.extraSales,
-        totalOrders: m.baseOrders + m.extraOrders,
-        dineIn: m.baseDineIn + m.extraDineIn,
-        takeaway: m.baseTakeaway + m.extraTakeaway,
-        delivery: m.baseDelivery + m.extraDelivery,
-        profit: m.baseProfit + m.extraProfit,
-        cashTotal: Number(m.cashTotal) || 0,
-        onlineTotal: Number(m.onlineTotal) || 0,
-        kotCount: state.orders.filter(o => o.status === 'In Kitchen' || o.status === 'Preparing').length,
-        kotPrintTotal: (state.kotPrintStats && state.kotPrintStats.totalPrints) || 0
+        totalSales,
+        totalOrders: dayOrders.length,
+        dineIn,
+        takeaway,
+        delivery,
+        profit: netProfit,
+        cashTotal,
+        onlineTotal,
+        expSum,
+        purSum,
+        kotCount: dayOrders.filter(o => o.status === 'In Kitchen' || o.status === 'Preparing').length,
+        kotPrintTotal: dayKotPrints || ((state.kotPrintStats && state.kotPrintStats.totalPrints) || 0)
       };
+    }
+
+    function getComputedMetrics() {
+      return computeMetricsForDate(state.selectedDate || getTodayLocalDateString());
     }
 
     function initSyncChannel() {
@@ -853,6 +898,7 @@
           ...createInitialState(),
           ...remote,
           version: STATE_VERSION,
+          menu: (Array.isArray(state.menu) && state.menu.length > 0) ? state.menu : (Array.isArray(remote.menu) ? remote.menu : []),
           authSession: isPosSessionUnlocked ? keepCurrentSession : (remote.authSession || { role: 'Admin', userName: 'Admin', title: 'Owner' }),
           activeView: isPosSessionUnlocked ? keepActiveView : 'dashboard',
           cart: isPosSessionUnlocked && keepCart.length > 0 ? keepCart : (remote.cart || [])
@@ -1225,7 +1271,7 @@
                 type="text"
                 value="${posSearchQuery}"
                 oninput="handlePosSearchInput(this.value)"
-                placeholder="Search dish..."
+                placeholder="Search dish (e.g. Biryani, Momo, Roll)..."
                 class="w-full sm:w-64 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
@@ -1369,7 +1415,7 @@
       state.kotPrintStats.totalPrints = (state.kotPrintStats.totalPrints || 0) + 1;
       const kotNo = 'KOT-' + String(state.kotPrintStats.totalPrints).padStart(3, '0');
       const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      state.kotPrintStats.history.unshift({ kotNo, orderId: order.id, table: order.table || '-', items: order.items, time: timeNow });
+      state.kotPrintStats.history.unshift({ kotNo, orderId: order.id, table: order.table || '-', items: order.items, time: timeNow, date: order.date || state.selectedDate || getTodayLocalDateString() });
       if (state.kotPrintStats.history.length > 50) state.kotPrintStats.history = state.kotPrintStats.history.slice(0, 50);
       const ordObj = state.orders.find(o => o.id === order.id);
       if (ordObj) ordObj.kotPrintCount = (ordObj.kotPrintCount || 0) + 1;
@@ -1383,6 +1429,7 @@
       else state.metrics.onlineTotal = (Number(state.metrics.onlineTotal) || 0) + amt;
     }
 
+    // 1. Auto-save customer mobile & name on billing
     function saveOrUpdateCustomerRecord(rawPhone, rawName, orderAmount) {
       const phone = (rawPhone || '').trim();
       const name = (rawName || '').trim();
@@ -1414,6 +1461,7 @@
       }
     }
 
+    // 2. Auto-deduct inventory stock when items are billed
     function deductInventoryForCartItems(cartItems) {
       if (!Array.isArray(state.inventory) || state.inventory.length === 0) return [];
       const deductedSummary = [];
@@ -1423,6 +1471,7 @@
         const cNameLower = (cItem.name || '').toLowerCase().trim();
         const cNameClean = cNameLower.replace(/\((half|full|\d+\s*pcs?)\)/g, '').trim();
 
+        // Match either explicitly linked menuId OR matching inventory item name
         const matchedInv = state.inventory.find(inv => {
           if (inv.linkedMenuId && inv.linkedMenuId === cItem.menuId) return true;
           const invName = (inv.name || '').toLowerCase().trim();
@@ -1480,8 +1529,10 @@
       state.metrics.extraProfit += estProfit;
       addPaymentToTotals(total, payMethod);
 
+      // Save customer mobile & name automatically
       saveOrUpdateCustomerRecord(custPhone, custName, total);
 
+      // Deduct inventory stock when order is settled/billed (or if not already deducted for this table)
       let stockNote = '';
       const existingTbl = state.posOrderType === 'Dine In' ? state.tableOrders[state.posTableId] : null;
       if (initialStatus === 'Completed' || !(existingTbl && existingTbl.stockDeducted)) {
@@ -1718,7 +1769,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-white">Category-Wise Menu &amp; Price Setup (${state.menu.length} Items)</h2>
-              <p class="text-xs text-slate-400">Add your own dishes category-wise with exact ₹ price.</p>
+              <p class="text-xs text-slate-400">Default menu items removed. Add your own dishes category-wise with exact ₹ price.</p>
             </div>
           </div>
 
@@ -1728,7 +1779,7 @@
               <select id="new-menu-cat" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold">
                 ${CATEGORIES.map(c => `<option value="${c.id}" ${menuFilterCategory === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
               </select>
-              <input id="new-menu-name" type="text" placeholder="Item Name" class="flex-1 min-w-[200px] bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <input id="new-menu-name" type="text" placeholder="Item Name (e.g. Chicken Biryani Half)" class="flex-1 min-w-[200px] bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
               <input id="new-menu-price" type="number" placeholder="Price ₹" class="w-28 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
               <button onclick="addMenuItem()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">+ Add Item</button>
             </div>
@@ -1857,7 +1908,7 @@
           </div>
 
           <div class="card-elevated p-3 flex flex-wrap gap-2 items-center text-xs">
-            <input id="new-inv-name" type="text" placeholder="Stock Item Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+            <input id="new-inv-name" type="text" placeholder="Stock Item Name (e.g. Chicken Biryani / Chicken)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
             <select id="new-inv-menu-link" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white max-w-[210px]">
               <option value="">Auto-Match by Name (or Link Dish)</option>
               ${state.menu.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}
@@ -1973,58 +2024,104 @@
 
     function csvEscape(v) { const s = String(v === undefined || v === null ? '' : v); return '"' + s.replace(/"/g, '""') + '"'; }
 
+    let reportPeriodFilter = 'Daily';
+
+    function setReportPeriodFilter(period) {
+      reportPeriodFilter = period;
+      renderAll();
+    }
+
+    function getFilteredReportData() {
+      const refDate = state.selectedDate || getTodayLocalDateString();
+      const refMonth = refDate.slice(0, 7);
+      const refYear = refDate.slice(0, 4);
+
+      const matchPeriod = (dStr) => {
+        const dt = dStr || getTodayLocalDateString();
+        if (reportPeriodFilter === 'Monthly') return dt.startsWith(refMonth);
+        if (reportPeriodFilter === 'Yearly') return dt.startsWith(refYear);
+        return dt === refDate;
+      };
+
+      const orders = (state.orders || []).filter(o => matchPeriod(o.date));
+      const expenses = (state.expenses || []).filter(e => matchPeriod(e.date));
+      const purchases = (state.purchases || []).filter(p => matchPeriod(p.date));
+
+      let totalSales = 0, cashTotal = 0, onlineTotal = 0, estProfit = 0;
+      orders.forEach(o => {
+        const amt = Number(o.amount) || 0;
+        totalSales += amt;
+        estProfit += Math.round(amt * 0.26);
+        if (o.payment === 'Cash') cashTotal += amt;
+        else if (o.payment === 'UPI' || o.payment === 'Card') onlineTotal += amt;
+      });
+
+      const expSum = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const purSum = purchases.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      const netProfit = estProfit - expSum;
+
+      const scopeLabel = reportPeriodFilter === 'Monthly'
+        ? `Monthly (${refMonth})`
+        : reportPeriodFilter === 'Yearly'
+          ? `Yearly (${refYear})`
+          : `Daily (${refDate})`;
+
+      return { orders, totalSales, cashTotal, onlineTotal, expSum, purSum, netProfit, scopeLabel };
+    }
+
     function downloadReportExcelCsv() {
-      const m = getComputedMetrics();
-      const totalExp = state.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-      const totalPur = state.purchases.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      const rep = getFilteredReportData();
       const rows = [
-        ['MS CAFE & RESTAURANT - REPORT', state.selectedDate || '2026-11-28', state.branch || 'Main Branch'],
+        ['MS CAFE & RESTAURANT - REPORT', rep.scopeLabel, state.branch || 'Main Branch'],
         [],
         ['Metric', 'Value'],
-        ['Gross Sales', m.totalSales],
-        ['Cash Payment', m.cashTotal],
-        ['Online Payment (UPI/Card)', m.onlineTotal],
-        ['Total Orders', m.totalOrders],
-        ['KOT Printed Count', m.kotPrintTotal],
-        ['Total Purchases', totalPur],
-        ['Total Expenses', totalExp],
-        ['Net Profit', m.profit],
+        ['Gross Sales', rep.totalSales],
+        ['Cash Payment', rep.cashTotal],
+        ['Online Payment (UPI/Card)', rep.onlineTotal],
+        ['Total Orders', rep.orders.length],
+        ['Total Purchases', rep.purSum],
+        ['Total Expenses', rep.expSum],
+        ['Net Profit', rep.netProfit],
         [],
-        ['Order #', 'Type', 'Table', 'Customer', 'Phone', 'Payment', 'Items', 'Time', 'Amount', 'Status'],
-        ...state.orders.map(o => [o.id, o.type, o.table, o.customerName || '', o.customerPhone || '', o.payment, o.items, o.time, o.amount, o.status])
+        ['Date', 'Order #', 'Type', 'Table', 'Customer', 'Phone', 'Payment', 'Items', 'Time', 'Amount', 'Status'],
+        ...rep.orders.map(o => [o.date || '', o.id, o.type, o.table, o.customerName || '', o.customerPhone || '', o.payment, o.items, o.time, o.amount, o.status])
       ];
       const csvContent = rows.map(r => r.map(csvEscape).join(',')).join('\n');
-      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `MS_CAFE_REPORT_${state.selectedDate || '2026-11-28'}.csv`;
+      a.download = `MS_CAFE_${reportPeriodFilter.toUpperCase()}_REPORT_${state.selectedDate || getTodayLocalDateString()}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Excel report (.csv) downloaded');
+      showToast(`${reportPeriodFilter} Excel report (.csv) downloaded`);
     }
 
     function downloadReportPdf() { window.print(); }
 
     function renderReportsView() {
-      const m = getComputedMetrics();
-      const totalExp = state.expenses.reduce((s, e) => s + e.amount, 0);
-      const totalPur = state.purchases.reduce((s, p) => s + p.amount, 0);
+      const rep = getFilteredReportData();
       return `
         <div class="card-surface p-4 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div><h2 class="text-base font-bold text-white">Sales, Payment &amp; Profit Reports</h2><p class="text-xs text-slate-400">Download report in Excel (.csv) or PDF format.</p></div>
+            <div>
+              <h2 class="text-base font-bold text-white">Sales, Payment &amp; Profit Reports (${rep.scopeLabel})</h2>
+              <p class="text-xs text-slate-400">Switch Daily / Monthly / Yearly and download report in Excel (.csv) or PDF format.</p>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-xl bg-[#090f1c] p-1 border border-slate-700 text-xs">
+                ${['Daily', 'Monthly', 'Yearly'].map(p => `<button onclick="setReportPeriodFilter('${p}')" class="px-3 py-1 rounded-lg font-bold transition ${reportPeriodFilter === p ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'}">${p}</button>`).join('')}
+              </div>
               <button onclick="downloadReportExcelCsv()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold">Download Excel</button>
               <button onclick="downloadReportPdf()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold">Download PDF</button>
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-            <div class="card-elevated p-3.5"><div class="text-slate-400">Gross Sales</div><div class="text-xl font-extrabold text-emerald-400 mt-1">${formatINR(m.totalSales)}</div></div>
-            <div class="card-elevated p-3.5"><div class="text-slate-400">Total Cash</div><div class="text-xl font-extrabold text-sky-300 mt-1">${formatINR(m.cashTotal)}</div></div>
-            <div class="card-elevated p-3.5"><div class="text-slate-400">Total Online (UPI/Card)</div><div class="text-xl font-extrabold text-amber-300 mt-1">${formatINR(m.onlineTotal)}</div></div>
-            <div class="card-elevated p-3.5"><div class="text-slate-400">Purchases + Expenses</div><div class="text-xl font-extrabold text-rose-400 mt-1">${formatINR(totalPur + totalExp)}</div></div>
-            <div class="card-elevated p-3.5"><div class="text-slate-400">Net Profit</div><div class="text-xl font-extrabold text-white mt-1">${formatINR(m.profit)}</div></div>
+            <div class="card-elevated p-3.5"><div class="text-slate-400">Gross Sales (${reportPeriodFilter})</div><div class="text-xl font-extrabold text-emerald-400 mt-1">${formatINR(rep.totalSales)}</div></div>
+            <div class="card-elevated p-3.5"><div class="text-slate-400">Total Cash</div><div class="text-xl font-extrabold text-sky-300 mt-1">${formatINR(rep.cashTotal)}</div></div>
+            <div class="card-elevated p-3.5"><div class="text-slate-400">Total Online (UPI/Card)</div><div class="text-xl font-extrabold text-amber-300 mt-1">${formatINR(rep.onlineTotal)}</div></div>
+            <div class="card-elevated p-3.5"><div class="text-slate-400">Purchases + Expenses</div><div class="text-xl font-extrabold text-rose-400 mt-1">${formatINR(rep.purSum + rep.expSum)}</div></div>
+            <div class="card-elevated p-3.5"><div class="text-slate-400">Net Profit</div><div class="text-xl font-extrabold text-white mt-1">${formatINR(rep.netProfit)}</div></div>
           </div>
         </div>
       `;
@@ -2053,7 +2150,7 @@
         ...state.customers.map(c => [c.name, c.phone, c.visits || 0, c.spend || 0, c.lastVisit || ''])
       ];
       const csvContent = rows.map(r => r.map(csvEscape).join(',')).join('\n');
-      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -2154,10 +2251,10 @@
                 <span class="text-slate-400 font-semibold">Default Access:</span>
                 <label class="inline-flex items-center gap-1"><input id="init-perm-pos" type="checkbox" checked class="accent-amber-400" /> POS</label>
                 <label class="inline-flex items-center gap-1"><input id="init-perm-kot" type="checkbox" checked class="accent-amber-400" /> KOT</label>
-                <label class="inline-flex items-center gap-1"><input id="init-perm-inv" type="checkbox" checked class="accent-amber-400" /> Stock</label>
+                <label class="inline-flex items-center gap-1"><input id="init-perm-inv" type="checkbox" class="accent-amber-400" /> Stock</label>
                 <label class="inline-flex items-center gap-1"><input id="init-perm-att" type="checkbox" checked class="accent-amber-400" /> Attendance</label>
-                <label class="inline-flex items-center gap-1"><input id="init-perm-sal" type="checkbox" checked class="accent-amber-400" /> Advance/Salary</label>
-                <label class="inline-flex items-center gap-1"><input id="init-perm-rep" type="checkbox" checked class="accent-amber-400" /> Reports</label>
+                <label class="inline-flex items-center gap-1"><input id="init-perm-sal" type="checkbox" class="accent-amber-400" /> Advance/Salary</label>
+                <label class="inline-flex items-center gap-1"><input id="init-perm-rep" type="checkbox" class="accent-amber-400" /> Reports</label>
               </div>
             </div>
           ` : ''}
@@ -2335,8 +2432,7 @@
                     const st = dayMap[item.name] || 'Unmarked';
                     const sum = getStaffAttendanceSummary(item.name);
                     const badgeCls = st === 'Present' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' : st === 'Half Day' ? 'bg-amber-500/20 text-amber-300 border-amber-400/40' : st === 'Absent' ? 'bg-rose-500/20 text-rose-300 border-rose-400/40' : 'bg-slate-800 text-slate-400 border-slate-700';
-                    const safeName = item.name.replace(/'/g, "\\'");
-                    return `<tr><td class="py-2.5 pr-3 font-bold text-white">${item.name}</td><td class="py-2.5 px-3 text-slate-300">${item.role}</td><td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeCls}">${st}</span></td><td class="py-2.5 px-3 text-slate-300 font-semibold">${sum.p}P / ${sum.hd}HD / ${sum.a}A</td><td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1"><button onclick="markRosterAttendance('${safeName}', 'Present')" class="px-2.5 py-1 rounded bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-300 font-bold">Present</button><button onclick="markRosterAttendance('${safeName}', 'Half Day')" class="px-2.5 py-1 rounded bg-amber-500/25 hover:bg-amber-500/40 text-amber-300 font-bold">Half Day</button><button onclick="markRosterAttendance('${safeName}', 'Absent')" class="px-2.5 py-1 rounded bg-rose-500/25 hover:bg-rose-500/40 text-rose-300 font-bold">Absent</button><button onclick="deleteRosterStaffFromAttendance('${safeName}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 font-bold" title="Remove Staff">✕</button></td></tr>`;
+                    return `<tr><td class="py-2.5 pr-3 font-bold text-white">${item.name}</td><td class="py-2.5 px-3 text-slate-300">${item.role}</td><td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeCls}">${st}</span></td><td class="py-2.5 px-3 text-slate-300 font-semibold">${sum.p}P / ${sum.hd}HD / ${sum.a}A</td><td class="py-2.5 pl-3 text-right whitespace-nowrap space-x-1"><button onclick="markRosterAttendance('${item.name.replace(/'/g, "\'")}', 'Present')" class="px-2.5 py-1 rounded bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-300 font-bold">Present</button><button onclick="markRosterAttendance('${item.name.replace(/'/g, "\'")}', 'Half Day')" class="px-2.5 py-1 rounded bg-amber-500/25 hover:bg-amber-500/40 text-amber-300 font-bold">Half Day</button><button onclick="markRosterAttendance('${item.name.replace(/'/g, "\'")}', 'Absent')" class="px-2.5 py-1 rounded bg-rose-500/25 hover:bg-rose-500/40 text-rose-300 font-bold">Absent</button><button onclick="deleteRosterStaffFromAttendance('${item.name.replace(/'/g, "\'")}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 font-bold" title="Remove Staff">✕</button></td></tr>`;
                   }).join('')}
                 </tbody>
               </table>
@@ -2518,7 +2614,7 @@
       setTimeout(() => { const p = document.getElementById('auth-password-input'); if (p) p.focus(); }, 50);
     }
 
-    function closeAuthModal() { if (!isPosSessionUnlocked) { showToast('Please enter password or Gmail OTP to unlock POS'); return; } document.getElementById('auth-modal').classList.add('hidden'); }
+    function closeAuthModal() { if (!isPosSessionUnlocked) { showToast('Please enter password to unlock POS'); return; } document.getElementById('auth-modal').classList.add('hidden'); }
 
     function onAuthRoleChange() {
       const role = document.getElementById('auth-role-select').value;
@@ -2586,15 +2682,9 @@
       if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Sending...'; }
       if (statusEl) statusEl.textContent = 'Sending 6-digit OTP to Gmail...';
       try {
-        const res = await fetch(GMAIL_OTP_SCRIPT_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'send_otp',
-            email: email,
-            brand: (state.settings && state.settings.cafeName) || 'MS CAFE & RESTAURANT'
-          })
-        });
+        const brand = encodeURIComponent((state.settings && state.settings.cafeName) || 'MS CAFE & RESTAURANT');
+        const url = `${GMAIL_OTP_SCRIPT_URL}?action=send_otp&email=${encodeURIComponent(email)}&brand=${brand}`;
+        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
         const data = await res.json();
         if (data && data.ok) {
           if (statusEl) statusEl.textContent = `OTP sent to ${email} (valid for 5 mins)`;
@@ -2604,7 +2694,7 @@
           showToast((data && data.message) || 'OTP send failed');
         }
       } catch (err) {
-        if (statusEl) statusEl.textContent = 'Network error sending OTP';
+        if (statusEl) statusEl.textContent = 'Apps Script access/network error — check Web App access is Anyone';
         showToast('Error sending OTP');
       } finally {
         if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Send OTP'; }
@@ -2623,15 +2713,8 @@
       }
       if (statusEl) statusEl.textContent = 'Verifying OTP...';
       try {
-        const res = await fetch(GMAIL_OTP_SCRIPT_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'verify_otp',
-            email: email,
-            otp: otp
-          })
-        });
+        const url = `${GMAIL_OTP_SCRIPT_URL}?action=verify_otp&email=${encodeURIComponent(email)}&otp=${encodeURIComponent(otp)}`;
+        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
         const data = await res.json();
         if (data && data.ok) {
           state.authSession = { role: 'Admin', userName: 'Admin', title: 'Owner' };
@@ -2728,6 +2811,7 @@
       btSession.connected = false; btSession.characteristic = null; syncBluetoothModalLabels(); showToast('Bluetooth printer disconnected');
     }
 
+    // 3. Professional 58mm (32-column) Receipt Formatting Helpers
     function centerText32(str, width = 32) {
       const s = String(str || '').trim().slice(0, width);
       const pad = Math.max(0, Math.floor((width - s.length) / 2));
@@ -2869,11 +2953,11 @@
         type: 'Dine In',
         table: 'T1',
         payment: 'Cash',
-        items: 'Sample Item x1',
-        itemLines: [{ name: 'Sample Item', qty: 1, rate: 100, amount: 100 }],
-        subtotal: 100,
+        items: 'Chicken Biryani (Full) x1',
+        itemLines: [{ name: 'Chicken Biryani (Full)', qty: 1, rate: 140, amount: 140 }],
+        subtotal: 140,
         gst: 0,
-        amount: 100,
+        amount: 140,
         time: 'Now',
         date: state.selectedDate
       };
@@ -3074,6 +3158,11 @@
     function renderAll() { renderHeaderAndStatus(); renderSidebar(); renderView(); applySessionGateState(); }
 
     window.addEventListener('DOMContentLoaded', async () => {
+      const todayStr = getTodayLocalDateString();
+      if (state.selectedDate !== todayStr) {
+        state.selectedDate = todayStr;
+        saveState(false);
+      }
       initSyncChannel();
       registerShortcuts();
       renderAll();
