@@ -475,7 +475,6 @@
       { id: 'dashboard', label: 'Dashboard', icon: 'home' },
       { id: 'pos', label: 'POS / New Order', icon: 'cart', permKey: 'canPos' },
       { id: 'tables', label: 'Table Management', icon: 'table', permKey: 'canPos' },
-      { id: 'kot', label: 'KOT / Kitchen', icon: 'flame', badgeKey: 'kotCount', permKey: 'canKot' },
       { id: 'orders', label: 'Orders', icon: 'bag', permKey: 'canPos' },
       { id: 'menu', label: 'Menu & Price', icon: 'menu', permKey: 'canPos' },
       { id: 'inventory', label: 'Inventory / Stock', icon: 'box', permKey: 'canInventory' },
@@ -507,6 +506,7 @@
         authCredentials: { adminPassword: '', staffPassword: '' },
         kotPrintStats: { totalPrints: 0, history: [] },
         customCategories: [],
+        tablesUpdatedAt: Date.now(),
         tableOrders: {},
         billDeletionLogs: [],
         cart: [],
@@ -843,7 +843,10 @@
       const inp = document.getElementById('admin-new-table-id');
       let rawId = inp ? inp.value.trim() : '';
       if (!rawId) {
-        const nextNum = (state.tables ? state.tables.length : 0) + 1;
+        let nextNum = (state.tables ? state.tables.length : 0) + 1;
+        while (state.tables.some(t => t.id.toUpperCase() === ('T' + nextNum))) {
+          nextNum += 1;
+        }
         rawId = 'T' + nextNum;
       }
       const cleanId = rawId.toUpperCase();
@@ -852,10 +855,11 @@
         return;
       }
       state.tables.push({ id: cleanId, status: 'Available', elapsedMin: 0, guest: '', amount: 0 });
+      state.tablesUpdatedAt = Date.now();
       if (inp) inp.value = '';
       saveState(true);
       renderAll();
-      showToast(`Table ${cleanId} added`);
+      showToast(`Table ${cleanId} added & synced`);
     }
 
     function printAllTodayBillsSummary() {
@@ -968,11 +972,18 @@
         const keepCurrentSession = { ...state.authSession };
         const keepActiveView = state.activeView;
         const keepCart = [...state.cart];
+        const localTablesTs = Number(state.tablesUpdatedAt) || 0;
+        const remoteTablesTs = Number(remote.tablesUpdatedAt) || 0;
+        const resolvedTables = (Array.isArray(remote.tables) && remote.tables.length >= (Array.isArray(state.tables) ? state.tables.length : 0) && remoteTablesTs >= localTablesTs)
+          ? remote.tables
+          : ((Array.isArray(state.tables) && state.tables.length > 0) ? state.tables : (Array.isArray(remote.tables) ? remote.tables : []));
 
         state = {
           ...createInitialState(),
           ...remote,
           version: STATE_VERSION,
+          tables: resolvedTables,
+          tablesUpdatedAt: Math.max(localTablesTs, remoteTablesTs),
           menu: (Array.isArray(state.menu) && state.menu.length > 0) ? state.menu : (Array.isArray(remote.menu) ? remote.menu : []),
           authSession: isPosSessionUnlocked ? keepCurrentSession : (remote.authSession || { role: 'Admin', userName: 'Admin', title: 'Owner' }),
           activeView: isPosSessionUnlocked ? keepActiveView : 'dashboard',
@@ -1255,7 +1266,7 @@
             <button onclick="navigateTo('tables')" class="action-purple rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"><span class="text-sm font-extrabold">Table Order</span></button>
             <button onclick="quickStartOrder('Takeaway')" class="action-orange rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"><span class="text-sm font-extrabold">Takeaway</span></button>
             <button onclick="quickStartOrder('Delivery')" class="action-sky rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"><span class="text-sm font-extrabold">Delivery</span></button>
-            <button onclick="navigateTo('kot')" class="action-green rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"><span class="text-sm font-extrabold">KOT / Kitchen</span><span class="text-[11px] text-emerald-100">Printed: ${m.kotPrintTotal}</span></button>
+            <button onclick="quickStartOrder('Dine In')" class="action-green rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"><span class="text-sm font-extrabold">KOT / Kitchen</span><span class="text-[11px] text-emerald-100">Printed: ${m.kotPrintTotal}</span></button>
             <button onclick="state.orders[0] ? openPrintBillForOrder(state.orders[0]) : showToast('No bill to print yet')" class="action-teal rounded-2xl p-4 text-white flex flex-col items-center justify-center gap-1.5 shadow-lg hover:brightness-110 transition min-h-[104px]"><span class="text-sm font-extrabold">Print Bill</span><span class="text-[11px] text-sky-100">(F8)</span></button>
           </div>
 
@@ -1565,100 +1576,126 @@
       return deductedSummary;
     }
 
+    let _isSubmittingPosOrder = false;
+    let _lastOrderSubmitMeta = { fingerprint: '', at: 0 };
+
     function submitPosOrder(initialStatus, opts = {}) {
-      if (state.cart.length === 0) { showToast('Add items to cart first'); return; }
+      if (_isSubmittingPosOrder) return;
+      if (!Array.isArray(state.cart) || state.cart.length === 0) { showToast('Add items to cart first'); return; }
+
       const subtotal = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
       const gst = Math.round((subtotal * (Number(state.settings.taxPercent) || 0)) / 100);
       const total = subtotal + gst;
-      const estProfit = Math.round(total * 0.26);
-      const nextNum = state.metrics.extraOrders + 1;
-      const orderId = '#' + nextNum;
-      const itemsText = state.cart.map(c => `${c.name} x${c.qty}`).join(', ');
-      const itemLines = state.cart.map(c => ({ name: c.name, qty: c.qty, rate: c.price, amount: c.price * c.qty }));
-      const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const tableLabel = state.posOrderType === 'Dine In' ? state.posTableId : '-';
       const payMethod = state.posPaymentMethod || 'Cash';
-      const custPhone = (state.posCustomerPhone || '').trim();
-      const custName = (state.posCustomerName || '').trim();
+      const itemsText = state.cart.map(c => `${c.name} x${c.qty}`).join(', ');
+      const fingerprint = `${initialStatus}|${state.posOrderType}|${tableLabel}|${payMethod}|${total}|${itemsText}`;
+      const nowMs = Date.now();
 
-      const newOrder = {
-        id: orderId,
-        type: state.posOrderType,
-        table: tableLabel,
-        items: itemsText,
-        itemLines,
-        subtotal,
-        gst,
-        amount: total,
-        status: initialStatus,
-        payment: payMethod,
-        customerName: custName,
-        customerPhone: custPhone,
-        time: timeNow,
-        date: state.selectedDate || '2026-11-28',
-        kotPrintCount: 0
-      };
-
-      state.orders.unshift(newOrder);
-      state.metrics.extraSales += total;
-      state.metrics.extraOrders += 1;
-      state.metrics.extraProfit += estProfit;
-      addPaymentToTotals(total, payMethod);
-
-      // Save customer mobile & name automatically
-      saveOrUpdateCustomerRecord(custPhone, custName, total);
-
-      // Deduct inventory stock when order is settled/billed (or if not already deducted for this table)
-      let stockNote = '';
-      const existingTbl = state.posOrderType === 'Dine In' ? state.tableOrders[state.posTableId] : null;
-      if (initialStatus === 'Completed' || !(existingTbl && existingTbl.stockDeducted)) {
-        const deducted = deductInventoryForCartItems(state.cart);
-        if (deducted.length > 0) stockNote = ` • Stock: ${deducted.join(', ')}`;
+      if (_lastOrderSubmitMeta.fingerprint === fingerprint && (nowMs - _lastOrderSubmitMeta.at) < 1500) {
+        return;
       }
 
-      if (state.posOrderType === 'Dine In') state.metrics.extraDineIn += 1;
-      else if (state.posOrderType === 'Takeaway') state.metrics.extraTakeaway += 1;
-      else state.metrics.extraDelivery += 1;
+      _isSubmittingPosOrder = true;
+      _lastOrderSubmitMeta = { fingerprint, at: nowMs };
 
-      if (state.posOrderType === 'Dine In') {
-        const tbl = state.tables.find(t => t.id === state.posTableId);
-        if (initialStatus === 'Completed') {
-          delete state.tableOrders[state.posTableId];
-          if (tbl) { tbl.status = 'Available'; tbl.elapsedMin = 0; tbl.amount = 0; tbl.guest = ''; }
-        } else {
-          state.tableOrders[state.posTableId] = {
-            orderId,
-            customerName: custName,
-            customerPhone: custPhone,
-            paymentMethod: payMethod,
-            stockDeducted: true,
-            startedAt: timeNow,
-            items: state.cart.map(i => ({ ...i }))
-          };
-          if (tbl) { tbl.status = 'Occupied'; tbl.elapsedMin = tbl.elapsedMin || 1; tbl.guest = custName || 'Dine-In Guest'; tbl.amount = total; }
+      try {
+        const estProfit = Math.round(total * 0.26);
+        const maxOrderNum = (state.orders || []).reduce((maxN, o) => {
+          const num = parseInt(String(o.id || '').replace(/[^0-9]/g, ''), 10);
+          return (!isNaN(num) && num > maxN) ? num : maxN;
+        }, Number(state.metrics.extraOrders) || 0);
+        const nextNum = maxOrderNum + 1;
+        let orderId = '#' + nextNum;
+        while ((state.orders || []).some(o => o.id === orderId)) {
+          orderId = '#' + (parseInt(orderId.replace(/[^0-9]/g, ''), 10) + 1);
         }
-      }
 
-      if (state.settings.simulateOffline) state.offlineQueue.push(newOrder);
+        const itemLines = state.cart.map(c => ({ name: c.name, qty: c.qty, rate: c.price, amount: c.price * c.qty }));
+        const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const custPhone = (state.posCustomerPhone || '').trim();
+        const custName = (state.posCustomerName || '').trim();
 
-      if (initialStatus === 'In Kitchen') {
-        const kotNo = recordKotPrint(newOrder);
-        saveState(true);
-        renderAll();
-        openPrintKotForOrder(newOrder, kotNo);
-        showToast(`${kotNo} printed (${payMethod}: ${formatINR(total)})${stockNote}`);
-      } else {
-        state.cart = [];
-        state.posCustomerPhone = '';
-        state.posCustomerName = '';
-        saveState(true);
-        renderAll();
-        if (opts && opts.skipPrintPreview) {
-          showToast(`Bill ${orderId} saved (${formatINR(total)} • ${payMethod})${stockNote}`);
-        } else {
-          showToast(`Bill ${orderId} settled (${formatINR(total)})${stockNote}`);
-          openPrintBillForOrder(newOrder);
+        const newOrder = {
+          id: orderId,
+          type: state.posOrderType,
+          table: tableLabel,
+          items: itemsText,
+          itemLines,
+          subtotal,
+          gst,
+          amount: total,
+          status: initialStatus,
+          payment: payMethod,
+          customerName: custName,
+          customerPhone: custPhone,
+          time: timeNow,
+          date: state.selectedDate || getTodayLocalDateString(),
+          kotPrintCount: 0
+        };
+
+        state.orders.unshift(newOrder);
+        state.metrics.extraSales += total;
+        state.metrics.extraOrders = Math.max(Number(state.metrics.extraOrders) || 0, nextNum);
+        state.metrics.extraProfit += estProfit;
+        addPaymentToTotals(total, payMethod);
+
+        saveOrUpdateCustomerRecord(custPhone, custName, total);
+
+        let stockNote = '';
+        const existingTbl = state.posOrderType === 'Dine In' ? state.tableOrders[state.posTableId] : null;
+        if (initialStatus === 'Completed' || !(existingTbl && existingTbl.stockDeducted)) {
+          const deducted = deductInventoryForCartItems(state.cart);
+          if (deducted.length > 0) stockNote = ` • Stock: ${deducted.join(', ')}`;
         }
+
+        if (state.posOrderType === 'Dine In') state.metrics.extraDineIn += 1;
+        else if (state.posOrderType === 'Takeaway') state.metrics.extraTakeaway += 1;
+        else state.metrics.extraDelivery += 1;
+
+        if (state.posOrderType === 'Dine In') {
+          const tbl = state.tables.find(t => t.id === state.posTableId);
+          if (initialStatus === 'Completed') {
+            delete state.tableOrders[state.posTableId];
+            if (tbl) { tbl.status = 'Available'; tbl.elapsedMin = 0; tbl.amount = 0; tbl.guest = ''; }
+          } else {
+            state.tableOrders[state.posTableId] = {
+              orderId,
+              customerName: custName,
+              customerPhone: custPhone,
+              paymentMethod: payMethod,
+              stockDeducted: true,
+              startedAt: timeNow,
+              items: state.cart.map(i => ({ ...i }))
+            };
+            if (tbl) { tbl.status = 'Occupied'; tbl.elapsedMin = tbl.elapsedMin || 1; tbl.guest = custName || 'Dine-In Guest'; tbl.amount = total; }
+          }
+          state.tablesUpdatedAt = Date.now();
+        }
+
+        if (state.settings.simulateOffline) state.offlineQueue.push(newOrder);
+
+        if (initialStatus === 'In Kitchen') {
+          const kotNo = recordKotPrint(newOrder);
+          saveState(true);
+          renderAll();
+          openPrintKotForOrder(newOrder, kotNo);
+          showToast(`${kotNo} printed (${payMethod}: ${formatINR(total)})${stockNote}`);
+        } else {
+          state.cart = [];
+          state.posCustomerPhone = '';
+          state.posCustomerName = '';
+          saveState(true);
+          renderAll();
+          if (opts && opts.skipPrintPreview) {
+            showToast(`Bill ${orderId} saved (${formatINR(total)} • ${payMethod})${stockNote}`);
+          } else {
+            showToast(`Bill ${orderId} settled (${formatINR(total)})${stockNote}`);
+            openPrintBillForOrder(newOrder);
+          }
+        }
+      } finally {
+        _isSubmittingPosOrder = false;
       }
     }
 
@@ -3244,7 +3281,7 @@
     function renderView() {
       if (!canAccessView(state.activeView)) state.activeView = 'dashboard';
       const container = document.getElementById('view-container');
-      const map = { dashboard: renderDashboardView, pos: renderPosView, tables: renderTablesView, kot: renderKotView, orders: renderOrdersView, menu: renderMenuView, inventory: renderInventoryView, purchase: renderPurchaseView, expense: renderExpenseView, reports: renderReportsView, customers: renderCustomersView, staff: renderStaffView, attendance: renderAttendanceView, salary: renderSalaryView, settings: renderSettingsView };
+      const map = { dashboard: renderDashboardView, pos: renderPosView, tables: renderTablesView, orders: renderOrdersView, menu: renderMenuView, inventory: renderInventoryView, purchase: renderPurchaseView, expense: renderExpenseView, reports: renderReportsView, customers: renderCustomersView, staff: renderStaffView, attendance: renderAttendanceView, salary: renderSalaryView, settings: renderSettingsView };
       const fn = map[state.activeView] || renderDashboardView;
       container.innerHTML = fn();
     }
