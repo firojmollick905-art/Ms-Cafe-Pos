@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MS CAFE &amp; RESTAURANT POS | v3.3 Final</title>
+  <title>MS CAFE &amp; RESTAURANT POS | v3.4 Final</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -196,7 +196,7 @@
           <div class="flex items-center gap-3">
             <span class="font-bold text-slate-200">MS CAFE &amp; RESTAURANT POS</span>
             <span class="text-slate-600">|</span>
-            <span>v3.3 Final (Today-Only Billing + 1s Auto Sync)</span>
+            <span>v3.4 Final (Verified Menu + Today-Only Billing + 1s Sync)</span>
           </div>
           <div class="flex flex-wrap items-center gap-4">
             <span class="flex items-center gap-1.5 text-emerald-400 font-semibold">
@@ -332,7 +332,7 @@
 
   <script>
     const STORAGE_KEY = 'MS_CAFE_RESTAURANT_POS_V2_STATE';
-    const STATE_VERSION = 33;
+    const STATE_VERSION = 34;
     const SYNC_CHANNEL_NAME = 'MS_CAFE_RESTAURANT_POS_SYNC_V2';
     const LIVE_SYNC_INTERVAL_MS = 1000;
     const FIREBASE_ROOM_URL = 'https://rasoi-food-park-d2aab-default-rtdb.asia-southeast1.firebasedatabase.app/pos_rooms/MsCafeRestaurant2026_v2.json';
@@ -351,226 +351,112 @@
     const btUniversal = { device: null, characteristic: null, connected: false, name: '' };
 
     const CATEGORIES = [
-      { id: 'Indian Gravy Non Veg', label: 'Indian Gravy Non Veg', accent: 'from-emerald-950/80 to-slate-950' },
-      { id: 'Veg', label: 'Veg', accent: 'from-green-950/80 to-slate-950' },
-      { id: 'Rice Roti', label: 'Rice Roti', accent: 'from-sky-950/80 to-slate-950' },
-      { id: 'Chinese Non Veg', label: 'Chinese Non Veg', accent: 'from-amber-950/80 to-slate-950' },
-      { id: 'Chinese Rice & Noodles', label: 'Chinese Rice & Noodles', accent: 'from-blue-950/80 to-slate-950' },
-      { id: 'Chinese Veg', label: 'Chinese Veg', accent: 'from-lime-950/80 to-slate-950' },
-      { id: 'Dal', label: 'Dal', accent: 'from-yellow-950/80 to-slate-950' },
-      { id: 'Egg', label: 'Egg', accent: 'from-orange-950/80 to-slate-950' },
-      { id: 'Biryani', label: 'Biryani', accent: 'from-amber-950/80 to-slate-950' },
-      { id: 'Salad Raita', label: 'Salad Raita', accent: 'from-teal-950/80 to-slate-950' },
-      { id: 'Dessert', label: 'Dessert', accent: 'from-pink-950/80 to-slate-950' },
-      { id: 'Beverage', label: 'Beverage', accent: 'from-purple-950/80 to-slate-950' },
-      { id: 'Pasta', label: 'Pasta', accent: 'from-orange-950/80 to-slate-950' },
-      { id: 'Pizza', label: 'Pizza', accent: 'from-red-950/80 to-slate-950' },
-      { id: 'Sandwich & Burger', label: 'Sandwich & Burger', accent: 'from-cyan-950/80 to-slate-950' },
-      { id: 'Soup', label: 'Soup', accent: 'from-rose-950/80 to-slate-950' },
-      { id: 'Evening Snacks', label: 'Evening Snacks', accent: 'from-amber-950/80 to-slate-950' },
-      { id: 'Tandoor Starters Non Veg', label: 'Tandoor Starters Non Veg', accent: 'from-red-950/80 to-slate-950' },
-      { id: 'Tandoor Starters Veg', label: 'Tandoor Starters Veg', accent: 'from-emerald-950/80 to-slate-950' }
+      { id: 'Chicken Items', label: 'Chicken Items', accent: 'from-rose-950/80 to-slate-950' },
+      { id: 'Snacks', label: 'Snacks', accent: 'from-amber-950/80 to-slate-950' },
+      { id: 'Rice Items', label: 'Rice Items', accent: 'from-sky-950/80 to-slate-950' },
+      { id: 'Biryani Items', label: 'Biryani Items', accent: 'from-emerald-950/80 to-slate-950' }
     ];
 
     const DEFAULT_MS_CAFE_MENU = [
-      { id: 'R001', name: 'Chicken Kasha', category: 'Indian Gravy Non Veg', price: 230, available: true },
-      { id: 'R002', name: 'Chicken Curry', category: 'Indian Gravy Non Veg', price: 230, available: true },
-      { id: 'R003', name: 'Chicken Bharta', category: 'Indian Gravy Non Veg', price: 270, available: true },
-      { id: 'R004', name: 'Murgh Masala', category: 'Indian Gravy Non Veg', price: 270, available: true },
-      { id: 'R005', name: 'Murgh Tikka Butter Masala', category: 'Indian Gravy Non Veg', price: 330, available: true },
-      { id: 'R006', name: 'Chicken Butter Masala', category: 'Indian Gravy Non Veg', price: 270, available: true },
-      { id: 'R007', name: 'Kadhai Chicken', category: 'Indian Gravy Non Veg', price: 270, available: true },
-      { id: 'R008', name: 'Chicken Do Piyaza', category: 'Indian Gravy Non Veg', price: 270, available: true },
-      { id: 'R009', name: 'Punjabi Chicken Masala', category: 'Indian Gravy Non Veg', price: 380, available: true },
-      { id: 'R010', name: 'Tandoori Chicken Butter Masala', category: 'Indian Gravy Non Veg', price: 380, available: true },
-      { id: 'R011', name: 'Tengri Masala (Full)', category: 'Indian Gravy Non Veg', price: 460, available: true },
-      { id: 'R012', name: 'Tengri Masala (Half)', category: 'Indian Gravy Non Veg', price: 260, available: true },
-      { id: 'R013', name: 'Methi Chicken', category: 'Indian Gravy Non Veg', price: 310, available: true },
-      { id: 'R014', name: 'Mutton Kasa (6Pic)', category: 'Indian Gravy Non Veg', price: 550, available: true },
-      { id: 'R015', name: 'Mutton Kasa (3Pic)', category: 'Indian Gravy Non Veg', price: 300, available: true },
-      { id: 'R016', name: 'Afgani Masala', category: 'Indian Gravy Non Veg', price: 390, available: true },
-      { id: 'R017', name: 'Mix Veg', category: 'Veg', price: 200, available: true },
-      { id: 'R018', name: 'Kadhai Veg', category: 'Veg', price: 210, available: true },
-      { id: 'R019', name: 'Aloo Gobhi', category: 'Veg', price: 160, available: true },
-      { id: 'R020', name: 'Aloo Matar', category: 'Veg', price: 160, available: true },
-      { id: 'R021', name: 'Chana Masala', category: 'Veg', price: 170, available: true },
-      { id: 'R022', name: 'Panner Butter Masala', category: 'Veg', price: 270, available: true },
-      { id: 'R023', name: 'Panner Tikka Butter Masala', category: 'Veg', price: 380, available: true },
-      { id: 'R024', name: 'Kadhai Paneer', category: 'Veg', price: 270, available: true },
-      { id: 'R025', name: 'Panner Do Piyaza', category: 'Veg', price: 270, available: true },
-      { id: 'R026', name: 'Sahi Panner', category: 'Veg', price: 330, available: true },
-      { id: 'R027', name: 'Matar Paneer', category: 'Veg', price: 270, available: true },
-      { id: 'R028', name: 'Masruum Masala', category: 'Veg', price: 270, available: true },
-      { id: 'R029', name: 'Stemed Rice', category: 'Rice Roti', price: 100, available: true },
-      { id: 'R030', name: 'Jeera Rice', category: 'Rice Roti', price: 140, available: true },
-      { id: 'R031', name: 'Veg Pulao', category: 'Rice Roti', price: 170, available: true },
-      { id: 'R032', name: 'Kashmiri Pulao', category: 'Rice Roti', price: 260, available: true },
-      { id: 'R033', name: 'Tawa Roti', category: 'Rice Roti', price: 25, available: true },
-      { id: 'R034', name: 'Tandoori Roti', category: 'Rice Roti', price: 25, available: true },
-      { id: 'R035', name: 'Butter Tandoori Roti', category: 'Rice Roti', price: 30, available: true },
-      { id: 'R036', name: 'Plain Naan', category: 'Rice Roti', price: 45, available: true },
-      { id: 'R037', name: 'Butter Naan', category: 'Rice Roti', price: 55, available: true },
-      { id: 'R038', name: 'Garlic Naan', category: 'Rice Roti', price: 65, available: true },
-      { id: 'R039', name: 'Cheese Naan', category: 'Rice Roti', price: 65, available: true },
-      { id: 'R040', name: 'Cheese Garlic Naan', category: 'Rice Roti', price: 75, available: true },
-      { id: 'R041', name: 'Masala Kulcha', category: 'Rice Roti', price: 95, available: true },
-      { id: 'R042', name: 'Panner Kulcha', category: 'Rice Roti', price: 105, available: true },
-      { id: 'R043', name: 'Tandoori Laccha Paratha', category: 'Rice Roti', price: 45, available: true },
-      { id: 'R044', name: 'Chilli Chicken (D)', category: 'Chinese Non Veg', price: 260, available: true },
-      { id: 'R045', name: 'Chilli Chicken (G)', category: 'Chinese Non Veg', price: 280, available: true },
-      { id: 'R046', name: 'Lemon Coriander Chicken', category: 'Chinese Non Veg', price: 340, available: true },
-      { id: 'R047', name: 'Crisspy Chicken', category: 'Chinese Non Veg', price: 300, available: true },
-      { id: 'R048', name: 'Crispy Honey Chicken', category: 'Chinese Non Veg', price: 340, available: true },
-      { id: 'R049', name: 'Dragon Chicken', category: 'Chinese Non Veg', price: 380, available: true },
-      { id: 'R050', name: 'Chicken 65', category: 'Chinese Non Veg', price: 300, available: true },
-      { id: 'R051', name: 'Chicken Manchurian (D)', category: 'Chinese Non Veg', price: 270, available: true },
-      { id: 'R052', name: 'Chicken Manchurian (G)', category: 'Chinese Non Veg', price: 300, available: true },
-      { id: 'R053', name: 'Drums of Heaven', category: 'Chinese Non Veg', price: 270, available: true },
-      { id: 'R054', name: 'Garlic Chicken', category: 'Chinese Non Veg', price: 300, available: true },
-      { id: 'R055', name: 'Hakka Noodles (Veg)', category: 'Chinese Rice & Noodles', price: 150, available: true },
-      { id: 'R056', name: 'Hakka Noodles (Egg)', category: 'Chinese Rice & Noodles', price: 160, available: true },
-      { id: 'R057', name: 'Hakka Noodles (Chic)', category: 'Chinese Rice & Noodles', price: 190, available: true },
-      { id: 'R058', name: 'Hakka Noodles (Mix)', category: 'Chinese Rice & Noodles', price: 230, available: true },
-      { id: 'R059', name: 'Schezwan Noodles (Veg)', category: 'Chinese Rice & Noodles', price: 150, available: true },
-      { id: 'R060', name: 'Schezwan Noodles (Egg)', category: 'Chinese Rice & Noodles', price: 180, available: true },
-      { id: 'R061', name: 'Schezwan Noodles (Chic)', category: 'Chinese Rice & Noodles', price: 200, available: true },
-      { id: 'R062', name: 'Schezwan Noodles (Mix)', category: 'Chinese Rice & Noodles', price: 250, available: true },
-      { id: 'R063', name: 'Chilli Garlic Noodles (Veg)', category: 'Chinese Rice & Noodles', price: 170, available: true },
-      { id: 'R064', name: 'Chilli Garlic Noodles (Egg)', category: 'Chinese Rice & Noodles', price: 180, available: true },
-      { id: 'R065', name: 'Chilli Garlic Noodles (Chic)', category: 'Chinese Rice & Noodles', price: 200, available: true },
-      { id: 'R066', name: 'Chilli Garlic Noodles (Mix)', category: 'Chinese Rice & Noodles', price: 250, available: true },
-      { id: 'R067', name: 'Fried Rice (Veg)', category: 'Chinese Rice & Noodles', price: 150, available: true },
-      { id: 'R068', name: 'Fried Rice (Egg)', category: 'Chinese Rice & Noodles', price: 160, available: true },
-      { id: 'R069', name: 'Fried Rice (Chic)', category: 'Chinese Rice & Noodles', price: 190, available: true },
-      { id: 'R070', name: 'Fried Rice (Mix)', category: 'Chinese Rice & Noodles', price: 230, available: true },
-      { id: 'R071', name: 'Schezwan Fried Rice (Veg)', category: 'Chinese Rice & Noodles', price: 170, available: true },
-      { id: 'R072', name: 'Schezwan Fried Rice (Egg)', category: 'Chinese Rice & Noodles', price: 180, available: true },
-      { id: 'R073', name: 'Schezwan Fried Rice (Chic)', category: 'Chinese Rice & Noodles', price: 200, available: true },
-      { id: 'R074', name: 'Schezwan Fried Rice (Mix)', category: 'Chinese Rice & Noodles', price: 250, available: true },
-      { id: 'R075', name: 'Chilli Paneer (D)', category: 'Chinese Veg', price: 260, available: true },
-      { id: 'R076', name: 'Chilli Paneer (G)', category: 'Chinese Veg', price: 290, available: true },
-      { id: 'R077', name: 'Panner Manchurian (D)', category: 'Chinese Veg', price: 270, available: true },
-      { id: 'R078', name: 'Panner Manchurian (G)', category: 'Chinese Veg', price: 300, available: true },
-      { id: 'R079', name: 'Schezwan Panner (D)', category: 'Chinese Veg', price: 300, available: true },
-      { id: 'R080', name: 'Schezwan Panner (G)', category: 'Chinese Veg', price: 330, available: true },
-      { id: 'R081', name: 'Crispy Chilli Babycorn', category: 'Chinese Veg', price: 260, available: true },
-      { id: 'R082', name: 'Panner 65', category: 'Chinese Veg', price: 290, available: true },
-      { id: 'R083', name: 'Yellow Dal Tadka', category: 'Dal', price: 150, available: true },
-      { id: 'R084', name: 'Dal Makhni', category: 'Dal', price: 260, available: true },
-      { id: 'R085', name: 'Dal Fry', category: 'Dal', price: 120, available: true },
-      { id: 'R086', name: 'Egg Masala', category: 'Egg', price: 150, available: true },
-      { id: 'R087', name: 'Egg Curry', category: 'Egg', price: 130, available: true },
-      { id: 'R088', name: 'Egg Omelette', category: 'Egg', price: 90, available: true },
-      { id: 'R089', name: 'Egg Poached', category: 'Egg', price: 80, available: true },
-      { id: 'R090', name: 'Chicken Biryani', category: 'Biryani', price: 170, available: true },
-      { id: 'R091', name: 'Special Chicken Biryani', category: 'Biryani', price: 290, available: true },
-      { id: 'R092', name: 'Mutton Biryani', category: 'Biryani', price: 320, available: true },
-      { id: 'R093', name: 'Special Mutton Biryani', category: 'Biryani', price: 590, available: true },
-      { id: 'R094', name: 'Egg Biryani', category: 'Biryani', price: 110, available: true },
-      { id: 'R095', name: 'Aloo Biryani', category: 'Biryani', price: 100, available: true },
-      { id: 'R096', name: 'Extra Chicken', category: 'Biryani', price: 85, available: true },
-      { id: 'R097', name: 'Extra Mutton', category: 'Biryani', price: 190, available: true },
-      { id: 'R098', name: 'Extra Egg', category: 'Biryani', price: 15, available: true },
-      { id: 'R099', name: 'Extra Aloo', category: 'Biryani', price: 10, available: true },
-      { id: 'R100', name: 'Mix Vegitable Raita', category: 'Salad Raita', price: 90, available: true },
-      { id: 'R101', name: 'Green Salad', category: 'Salad Raita', price: 80, available: true },
-      { id: 'R102', name: 'Onion Salad', category: 'Salad Raita', price: 60, available: true },
-      { id: 'R103', name: 'Cucumber Salad', category: 'Salad Raita', price: 60, available: true },
-      { id: 'R104', name: 'Vanilla Icecream', category: 'Dessert', price: 110, available: true },
-      { id: 'R105', name: 'Butterscotch Icecream', category: 'Dessert', price: 130, available: true },
-      { id: 'R106', name: 'Chocolate Icecream', category: 'Dessert', price: 130, available: true },
-      { id: 'R107', name: 'Phirni', category: 'Dessert', price: 70, available: true },
-      { id: 'R108', name: 'Chocolate Brownie with Icecream', category: 'Dessert', price: 190, available: true },
-      { id: 'R109', name: 'Vanila Ice-cream', category: 'Dessert', price: 110, available: true },
-      { id: 'R110', name: 'Tea', category: 'Beverage', price: 50, available: true },
-      { id: 'R111', name: 'Coffee', category: 'Beverage', price: 50, available: true },
-      { id: 'R112', name: 'Coffee Mocha', category: 'Beverage', price: 160, available: true },
-      { id: 'R113', name: 'Hot Chocolate', category: 'Beverage', price: 160, available: true },
-      { id: 'R114', name: 'Black Coffee', category: 'Beverage', price: 50, available: true },
-      { id: 'R115', name: 'Special Coffee', category: 'Beverage', price: 75, available: true },
-      { id: 'R116', name: 'Cold Coffee', category: 'Beverage', price: 140, available: true },
-      { id: 'R117', name: 'Cold Coffee with Icecream', category: 'Beverage', price: 170, available: true },
-      { id: 'R118', name: 'Mango Lassi', category: 'Beverage', price: 85, available: true },
-      { id: 'R119', name: 'Lassi', category: 'Beverage', price: 75, available: true },
-      { id: 'R120', name: 'Cold Drinks', category: 'Beverage', price: 30, available: true },
-      { id: 'R121', name: 'Masala Cold Drinks', category: 'Beverage', price: 75, available: true },
-      { id: 'R122', name: 'Fresh Lime Soda', category: 'Beverage', price: 75, available: true },
-      { id: 'R123', name: 'Masala Soda', category: 'Beverage', price: 75, available: true },
-      { id: 'R124', name: 'Blue Lagoon', category: 'Beverage', price: 120, available: true },
-      { id: 'R125', name: 'Virgin Mojito', category: 'Beverage', price: 150, available: true },
-      { id: 'R126', name: 'Vanilla Shake', category: 'Beverage', price: 140, available: true },
-      { id: 'R127', name: 'Strawberry Shake', category: 'Beverage', price: 140, available: true },
-      { id: 'R128', name: 'Butterscotch Shake', category: 'Beverage', price: 140, available: true },
-      { id: 'R129', name: 'Chocolate Shake', category: 'Beverage', price: 150, available: true },
-      { id: 'R130', name: 'Pasta In White Sauce (Veg)', category: 'Pasta', price: 310, available: true },
-      { id: 'R131', name: 'Pasta In White Sauce (Non-Veg)', category: 'Pasta', price: 360, available: true },
-      { id: 'R132', name: 'Pasta In Red Sauce (Non-Veg)', category: 'Pasta', price: 310, available: true },
-      { id: 'R133', name: 'Pasta In Red Sauce (Non-Veg Spl)', category: 'Pasta', price: 360, available: true },
-      { id: 'R134', name: 'Pasta In Mixed Sauce (Veg)', category: 'Pasta', price: 310, available: true },
-      { id: 'R135', name: 'Pasta In Mixed Sauce (Non-Veg)', category: 'Pasta', price: 370, available: true },
-      { id: 'R136', name: 'Exotic Vegetable Pizza (S)', category: 'Pizza', price: 360, available: true },
-      { id: 'R137', name: 'Exotic Vegetable Pizza (B)', category: 'Pizza', price: 460, available: true },
-      { id: 'R138', name: 'Paneer Supreme Pizza (S)', category: 'Pizza', price: 360, available: true },
-      { id: 'R139', name: 'Paneer Supreme Pizza (B)', category: 'Pizza', price: 460, available: true },
-      { id: 'R140', name: 'Cheese Corn Pizza (S)', category: 'Pizza', price: 410, available: true },
-      { id: 'R141', name: 'Cheese Corn Pizza (B)', category: 'Pizza', price: 510, available: true },
-      { id: 'R142', name: 'Super Chicken Pizza (S)', category: 'Pizza', price: 360, available: true },
-      { id: 'R143', name: 'Super Chicken Pizza (B)', category: 'Pizza', price: 460, available: true },
-      { id: 'R144', name: 'B.B.Q. Chicken Pizza (S)', category: 'Pizza', price: 410, available: true },
-      { id: 'R145', name: 'B.B.Q. Chicken Pizza (B)', category: 'Pizza', price: 510, available: true },
-      { id: 'R146', name: 'Extra Cheese', category: 'Pizza', price: 50, available: true },
-      { id: 'R147', name: 'Extra Chicken', category: 'Pizza', price: 60, available: true },
-      { id: 'R148', name: 'Veg Sandwich', category: 'Sandwich & Burger', price: 110, available: true },
-      { id: 'R149', name: 'Chicken Sandwich', category: 'Sandwich & Burger', price: 140, available: true },
-      { id: 'R150', name: 'Cheese Corn Sandwich', category: 'Sandwich & Burger', price: 160, available: true },
-      { id: 'R151', name: 'Paneer Sandwich', category: 'Sandwich & Burger', price: 160, available: true },
-      { id: 'R152', name: 'Veg Burger', category: 'Sandwich & Burger', price: 140, available: true },
-      { id: 'R153', name: 'Chicken Burger', category: 'Sandwich & Burger', price: 160, available: true },
-      { id: 'R154', name: 'Manchow Soup (Veg)', category: 'Soup', price: 140, available: true },
-      { id: 'R155', name: 'Manchow Soup (Non-Veg)', category: 'Soup', price: 160, available: true },
-      { id: 'R156', name: 'Hot & Sour Soup (Veg)', category: 'Soup', price: 140, available: true },
-      { id: 'R157', name: 'Hot & Sour Soup (Non-Veg)', category: 'Soup', price: 160, available: true },
-      { id: 'R158', name: 'Lemon Coriander Soup (Veg)', category: 'Soup', price: 130, available: true },
-      { id: 'R159', name: 'Lemon Coriander Soup (Non-Veg)', category: 'Soup', price: 150, available: true },
-      { id: 'R160', name: 'Clear Soup (Veg)', category: 'Soup', price: 110, available: true },
-      { id: 'R161', name: 'Clear Soup (Non-Veg)', category: 'Soup', price: 130, available: true },
-      { id: 'R162', name: 'Sweet Corn Soup (Veg)', category: 'Soup', price: 130, available: true },
-      { id: 'R163', name: 'Sweet Corn Soup (Non-Veg)', category: 'Soup', price: 140, available: true },
-      { id: 'R164', name: 'Chicken Pakoda (Full)', category: 'Evening Snacks', price: 160, available: true },
-      { id: 'R165', name: 'Chicken Pakoda (Half)', category: 'Evening Snacks', price: 120, available: true },
-      { id: 'R166', name: 'Paneer Pakoda (Full)', category: 'Evening Snacks', price: 240, available: true },
-      { id: 'R167', name: 'Paneer Pakoda (Half)', category: 'Evening Snacks', price: 180, available: true },
-      { id: 'R168', name: 'French Fries', category: 'Evening Snacks', price: 160, available: true },
-      { id: 'R169', name: 'Fish Finger', category: 'Evening Snacks', price: 290, available: true },
-      { id: 'R170', name: 'Chicken Steamed Momo', category: 'Evening Snacks', price: 130, available: true },
-      { id: 'R171', name: 'Chicken Fried Momo', category: 'Evening Snacks', price: 140, available: true },
-      { id: 'R172', name: 'Chicken Pan Fried Momo', category: 'Evening Snacks', price: 170, available: true },
-      { id: 'R173', name: 'Chicken Schezwan Momo', category: 'Evening Snacks', price: 170, available: true },
-      { id: 'R174', name: 'Chicken Lollipop (Full)', category: 'Evening Snacks', price: 270, available: true },
-      { id: 'R175', name: 'Chicken Lollipop (Half)', category: 'Evening Snacks', price: 200, available: true },
-      { id: 'R176', name: 'Honey Chicken Lollipop (Full)', category: 'Evening Snacks', price: 280, available: true },
-      { id: 'R177', name: 'Honey Chicken Lollipop (Half)', category: 'Evening Snacks', price: 210, available: true },
-      { id: 'R178', name: 'Chicken Nuggets', category: 'Evening Snacks', price: 220, available: true },
-      { id: 'R179', name: 'Tandoori Platter', category: 'Tandoor Starters Non Veg', price: 800, available: true },
-      { id: 'R180', name: 'Whole Tandoori Chicken', category: 'Tandoor Starters Non Veg', price: 630, available: true },
-      { id: 'R181', name: 'Tandoori Chicken (Full)', category: 'Tandoor Starters Non Veg', price: 510, available: true },
-      { id: 'R182', name: 'Tandoori Chicken (Half)', category: 'Tandoor Starters Non Veg', price: 280, available: true },
-      { id: 'R183', name: 'Afgani Tandoori Chicken (Full)', category: 'Tandoor Starters Non Veg', price: 550, available: true },
-      { id: 'R184', name: 'Afgani Tandoori Chicken (Half)', category: 'Tandoor Starters Non Veg', price: 300, available: true },
-      { id: 'R185', name: 'Tengri Kabab (Full)', category: 'Tandoor Starters Non Veg', price: 350, available: true },
-      { id: 'R186', name: 'Tengri Kabab (Half)', category: 'Tandoor Starters Non Veg', price: 200, available: true },
-      { id: 'R187', name: 'Reshmi Kabab', category: 'Tandoor Starters Non Veg', price: 330, available: true },
-      { id: 'R188', name: 'Chicken Tikka', category: 'Tandoor Starters Non Veg', price: 300, available: true },
-      { id: 'R189', name: 'Hariyali Chicken Tikka', category: 'Tandoor Starters Non Veg', price: 330, available: true },
-      { id: 'R190', name: 'Chicken Malai Tikka', category: 'Tandoor Starters Non Veg', price: 380, available: true },
-      { id: 'R191', name: 'Chicken Seekh Kabab', category: 'Tandoor Starters Non Veg', price: 280, available: true },
-      { id: 'R192', name: 'Chicken Lesuni Tikka', category: 'Tandoor Starters Non Veg', price: 340, available: true },
-      { id: 'R193', name: 'Hariyali Tengri Kabab (Full)', category: 'Tandoor Starters Non Veg', price: 360, available: true },
-      { id: 'R194', name: 'Hariyali Tengri Kabab (Half)', category: 'Tandoor Starters Non Veg', price: 210, available: true },
-      { id: 'R195', name: 'Paneer Tikka', category: 'Tandoor Starters Veg', price: 380, available: true },
-      { id: 'R196', name: 'Paneer Malai Tikka', category: 'Tandoor Starters Veg', price: 400, available: true },
-      { id: 'R197', name: 'Stuffed Paneer Tikka', category: 'Tandoor Starters Veg', price: 510, available: true },
-      { id: 'R198', name: 'Saffron Malai Tikka', category: 'Tandoor Starters Veg', price: 530, available: true }
+      // Chicken Items[cite: 16, 17, 20, 21]
+      { id: 'M001', name: 'Chilli Chicken (Dry)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M002', name: 'Chicken 65', category: 'Chicken Items', price: 210, available: true },
+      { id: 'M003', name: 'Chicken Dry Fry', category: 'Chicken Items', price: 160, available: true },
+      { id: 'M004', name: 'Drums of Havels', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M005', name: 'Chicken Lolipop', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M006', name: 'Crispy Chicken', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M007', name: 'Chicken Manchurian (Dry)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M008', name: 'Garlic Butter Chicken', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M009', name: 'Dragon Chicken', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M010', name: 'Kampu Chicken', category: 'Chicken Items', price: 210, available: true },
+      { id: 'M011', name: 'Chilli Wings', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M012', name: 'Schezwan Chicken', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M013', name: 'Chicken Hakka Noodles', category: 'Chicken Items', price: 80, available: true },
+      { id: 'M014', name: 'Chicken Schezwan Noodles', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M015', name: 'Chicken Manchurian Noodles', category: 'Chicken Items', price: 80, available: true },
+      { id: 'M016', name: 'Chicken Singapuri Noodles', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M017', name: 'Chicken Hongkong Noodles', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M018', name: 'Tandoori Chicken', category: 'Chicken Items', price: 250, available: true },
+      { id: 'M019', name: 'Tandoori Chicken Leg Pcs.', category: 'Chicken Items', price: 120, available: true },
+      { id: 'M020', name: 'Chicken Tikka', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M021', name: 'Chicken Malai Tikka', category: 'Chicken Items', price: 190, available: true },
+      { id: 'M022', name: 'Chicken Reshmi Kabab', category: 'Chicken Items', price: 200, available: true },
+      { id: 'M023', name: 'Chicken Haryali Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M024', name: 'Garlic Chicken Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M025', name: 'A.J.Wani Chicken Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M026', name: 'Afghani Chicken Tikka', category: 'Chicken Items', price: 190, available: true },
+      { id: 'M027', name: 'Chicken Achari Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M028', name: 'Chicken Alishan Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M029', name: 'Chicken Sheek Kabab', category: 'Chicken Items', price: 220, available: true },
+      { id: 'M030', name: 'Chicken Roll', category: 'Chicken Items', price: 70, available: true },
+      { id: 'M031', name: 'Chicken Kathi Roll', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M032', name: 'Chicken Tikka Roll', category: 'Chicken Items', price: 80, available: true },
+      { id: 'M033', name: 'Chicken Malai Tikka Roll', category: 'Chicken Items', price: 100, available: true },
+      { id: 'M034', name: 'Chicken Spring Roll', category: 'Chicken Items', price: 110, available: true },
+      { id: 'M035', name: 'Chicken Momo (8 pcs)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M036', name: 'Tandoori Fry Momo (8 pcs)', category: 'Chicken Items', price: 70, available: true },
+      { id: 'M037', name: 'Chicken Stick (8 pcs)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M038', name: 'Chicken Kosha', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M039', name: 'Chicken Curry', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M040', name: 'Chicken Do Pyaza', category: 'Chicken Items', price: 100, available: true },
+      { id: 'M041', name: 'Kadai Chicken', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M042', name: 'Chicken Vorta', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M043', name: 'Chicken Handi', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M044', name: 'Chicken Tikka Masala', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M045', name: 'Chicken Butter Masala', category: 'Chicken Items', price: 120, available: true },
+      { id: 'M046', name: 'Chicken Rogan Josh', category: 'Chicken Items', price: 100, available: true },
+
+      // Snacks[cite: 17, 22]
+      { id: 'M047', name: 'Chilli Paneer (8 pcs)', category: 'Snacks', price: 180, available: true },
+      { id: 'M048', name: 'Paneer 65', category: 'Snacks', price: 199, available: true },
+      { id: 'M049', name: 'Paneer Manchurian', category: 'Snacks', price: 190, available: true },
+      { id: 'M050', name: 'Veg Manchurian', category: 'Snacks', price: 99, available: true },
+      { id: 'M051', name: 'Honey Chilli Potato', category: 'Snacks', price: 190, available: true },
+      { id: 'M052', name: 'Paneer Pokoda', category: 'Snacks', price: 160, available: true },
+      { id: 'M053', name: 'Veg Pokoda', category: 'Snacks', price: 120, available: true },
+      { id: 'M054', name: 'Mushroom Chilli', category: 'Snacks', price: 160, available: true },
+      { id: 'M055', name: 'Baby Corn Chilli', category: 'Snacks', price: 130, available: true },
+      { id: 'M056', name: 'Crispy Corn Salted Paper', category: 'Snacks', price: 180, available: true },
+      { id: 'M057', name: 'Veg Sizler', category: 'Snacks', price: 199, available: true },
+      { id: 'M058', name: 'Veg Chinese Paletar', category: 'Snacks', price: 250, available: true },
+      { id: 'M059', name: 'Egg Chilli', category: 'Snacks', price: 160, available: true },
+      { id: 'M060', name: 'Chinese Nonveg Platter', category: 'Snacks', price: 299, available: true },
+
+      // Rice Items[cite: 18, 23]
+      { id: 'M061', name: 'Veg Fried Rice', category: 'Rice Items', price: 120, available: true },
+      { id: 'M062', name: 'Veg Manchurian Rice', category: 'Rice Items', price: 130, available: true },
+      { id: 'M063', name: 'Veg Schezwan Fried Rice', category: 'Rice Items', price: 150, available: true },
+      { id: 'M064', name: 'Veg Mix Fried Rice', category: 'Rice Items', price: 180, available: true },
+      { id: 'M065', name: 'Paneer Fried Rice', category: 'Rice Items', price: 190, available: true },
+      { id: 'M066', name: 'Mushroom Fried Rice', category: 'Rice Items', price: 160, available: true },
+      { id: 'M067', name: 'Singapore Rice', category: 'Rice Items', price: 160, available: true },
+      { id: 'M068', name: 'Chicken Fried Rice', category: 'Rice Items', price: 160, available: true },
+      { id: 'M069', name: 'Chicken Schezwan Fried Rice', category: 'Rice Items', price: 180, available: true },
+      { id: 'M070', name: 'Chicken Manchurian Fried Rice', category: 'Rice Items', price: 170, available: true },
+      { id: 'M071', name: 'Egg Fried Rice', category: 'Rice Items', price: 130, available: true },
+      { id: 'M072', name: 'Mutton Fried Rice', category: 'Rice Items', price: 180, available: true },
+      { id: 'M073', name: 'Mix Fried Rice', category: 'Rice Items', price: 199, available: true },
+      { id: 'M074', name: 'Hongkong Fried Rice', category: 'Rice Items', price: 170, available: true },
+      { id: 'M075', name: 'Triple Schezwan Rice', category: 'Rice Items', price: 200, available: true },
+      { id: 'M076', name: 'M.S Special Rice', category: 'Rice Items', price: 250, available: true },
+      { id: 'M077', name: 'Steam Rice', category: 'Rice Items', price: 60, available: true },
+      { id: 'M078', name: 'Jeera Rice', category: 'Rice Items', price: 70, available: true },
+      { id: 'M079', name: 'Veg Pulao', category: 'Rice Items', price: 140, available: true },
+      { id: 'M080', name: 'Kaju Pulao', category: 'Rice Items', price: 170, available: true },
+      { id: 'M081', name: 'Kashmiri Pulao', category: 'Rice Items', price: 190, available: true },
+      { id: 'M082', name: 'Green Peas Pulao', category: 'Rice Items', price: 160, available: true },
+      { id: 'M083', name: 'Basmati Pulao', category: 'Rice Items', price: 160, available: true },
+      { id: 'M084', name: 'Chicken Pulao', category: 'Rice Items', price: 180, available: true },
+      { id: 'M085', name: 'Mutton Pulao', category: 'Rice Items', price: 220, available: true },
+
+      // Biryani Items[cite: 18, 19, 24]
+      { id: 'M086', name: 'Chicken Biryani', category: 'Biryani Items', price: 90, available: true },
+      { id: 'M087', name: 'Chicken Hyderabadi Biryani', category: 'Biryani Items', price: 120, available: true },
+      { id: 'M088', name: 'Chicken Tikka Biryani', category: 'Biryani Items', price: 100, available: true },
+      { id: 'M089', name: 'Egg Biryani', category: 'Biryani Items', price: 80, available: true },
+      { id: 'M090', name: 'Aloo Biryani', category: 'Biryani Items', price: 70, available: true },
+      { id: 'M091', name: 'Paneer Tikka Biryani', category: 'Biryani Items', price: 90, available: true },
+      { id: 'M092', name: 'Mutton Biryani', category: 'Biryani Items', price: 140, available: true }
     ];
 
     const NAV_ITEMS = [
@@ -782,6 +668,7 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           const base = createInitialState();
+          const useFreshVerifiedMenu = (Number(parsed.version) || 0) < STATE_VERSION || !Array.isArray(parsed.menu) || parsed.menu.length === 0;
           return {
             ...base,
             ...parsed,
@@ -789,7 +676,7 @@
             revision: Number(parsed.revision) || 0,
             reportFromDate: parsed.reportFromDate || base.reportFromDate,
             reportToDate: parsed.reportToDate || base.reportToDate,
-            menu: (Array.isArray(parsed.menu) && parsed.menu.length > 0) ? parsed.menu : DEFAULT_MS_CAFE_MENU.map(m => ({ ...m })),
+            menu: useFreshVerifiedMenu ? DEFAULT_MS_CAFE_MENU.map(m => ({ ...m })) : parsed.menu,
             orders: Array.isArray(parsed.orders) ? deduplicateOrdersList(parsed.orders) : [],
             authSession: { ...base.authSession, ...(parsed.authSession || {}) },
             authCredentials: { ...base.authCredentials, ...(parsed.authCredentials || {}) },
@@ -807,7 +694,7 @@
             tableOrders: { ...base.tableOrders, ...(parsed.tableOrders || {}) },
             metrics: { ...base.metrics, ...(parsed.metrics || {}) },
             hourlySalesToday: { ...base.hourlySalesToday, ...(parsed.hourlySalesToday || {}) },
-            settings: { ...base.settings, ...(parsed.settings || {}) }
+            settings: { ...base.settings, ...(parsed.settings || {}), cafeName: 'MS CAFE & RESTAURANT' }
           };
         }
       } catch (err) {}
@@ -1075,6 +962,8 @@
         }
       }
 
+      const useFreshVerifiedMenu = (Number(remote.version) || 0) < STATE_VERSION || !Array.isArray(remote.menu) || remote.menu.length === 0;
+
       state = {
         ...createInitialState(),
         ...remote,
@@ -1086,7 +975,7 @@
         orders: nextOrders,
         tables: resolvedTables,
         tablesUpdatedAt: Math.max(localTablesTs, remoteTablesTs),
-        menu: (Array.isArray(remote.menu) && remote.menu.length > 0) ? remote.menu : ((Array.isArray(state.menu) && state.menu.length > 0) ? state.menu : DEFAULT_MS_CAFE_MENU.map(m => ({ ...m }))),
+        menu: useFreshVerifiedMenu ? DEFAULT_MS_CAFE_MENU.map(m => ({ ...m })) : remote.menu,
         authSession: isPosSessionUnlocked ? keepCurrentSession : (remote.authSession || { role: 'Admin', userName: 'Admin', title: 'Owner' }),
         activeView: isPosSessionUnlocked ? keepActiveView : 'dashboard',
         cart: syncedCart
@@ -1649,7 +1538,7 @@
                 type="text"
                 value="${posSearchQuery}"
                 oninput="handlePosSearchInput(this.value)"
-                placeholder="Search dish (e.g. Biryani, Momo, Naan)..."
+                placeholder="Search dish (e.g. Chicken, Biryani, Rice)..."
                 class="w-full sm:w-64 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
@@ -2102,7 +1991,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-white">Category-Wise Menu &amp; Price Setup (${filtered.length} / ${state.menu.length} Items)</h2>
-              <p class="text-xs text-slate-400">Search any item below, add new dishes, or update prices anytime (1s Live Sync).</p>
+              <p class="text-xs text-slate-400">Verified MS CAFE &amp; RESTAURANT menu loaded. Search any item below, add new dishes, or update prices anytime (1s Live Sync).</p>
             </div>
             <div class="w-full sm:w-72">
               <input
@@ -2162,7 +2051,7 @@
       const cat = document.getElementById('new-menu-cat').value;
       const price = Number(document.getElementById('new-menu-price').value);
       if (!name || !price || price <= 0) { showToast('Enter valid dish name and ₹ rate'); return; }
-      state.menu.push({ id: 'R' + (state.menu.length + 1).toString().padStart(3, '0'), name, category: cat, price, available: true });
+      state.menu.push({ id: 'M' + (state.menu.length + 1).toString().padStart(3, '0'), name, category: cat, price, available: true });
       saveState(true);
       renderAll();
       showToast(`Added ${name} (${formatINR(price)})`);
@@ -3082,10 +2971,10 @@
         table: 'T1',
         payment: 'Cash',
         items: 'Chicken Biryani x1',
-        itemLines: [{ name: 'Chicken Biryani', qty: 1, rate: 170, amount: 170 }],
-        subtotal: 170,
+        itemLines: [{ name: 'Chicken Biryani', qty: 1, rate: 90, amount: 90 }],
+        subtotal: 90,
         gst: 0,
-        amount: 170,
+        amount: 90,
         time: 'Now',
         date: getTodayLocalDateString()
       };
