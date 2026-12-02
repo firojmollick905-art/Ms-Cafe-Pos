@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MS CAFE &amp; RESTAURANT POS | v3.4 Final</title>
+  <title>MS CAFE &amp; RESTAURANT POS | v3.5 Final</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -196,7 +196,7 @@
           <div class="flex items-center gap-3">
             <span class="font-bold text-slate-200">MS CAFE &amp; RESTAURANT POS</span>
             <span class="text-slate-600">|</span>
-            <span>v3.4 Final (Verified Menu + Today-Only Billing + 1s Sync)</span>
+            <span>v3.5 Final (Half/Full Menu + Today-Only Billing + 1s Sync)</span>
           </div>
           <div class="flex flex-wrap items-center gap-4">
             <span class="flex items-center gap-1.5 text-emerald-400 font-semibold">
@@ -332,7 +332,7 @@
 
   <script>
     const STORAGE_KEY = 'MS_CAFE_RESTAURANT_POS_V2_STATE';
-    const STATE_VERSION = 34;
+    const STATE_VERSION = 35;
     const SYNC_CHANNEL_NAME = 'MS_CAFE_RESTAURANT_POS_SYNC_V2';
     const LIVE_SYNC_INTERVAL_MS = 1000;
     const FIREBASE_ROOM_URL = 'https://rasoi-food-park-d2aab-default-rtdb.asia-southeast1.firebasedatabase.app/pos_rooms/MsCafeRestaurant2026_v2.json';
@@ -358,105 +358,135 @@
     ];
 
     const DEFAULT_MS_CAFE_MENU = [
-      // Chicken Items[cite: 16, 17, 20, 21]
-      { id: 'M001', name: 'Chilli Chicken (Dry)', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M002', name: 'Chicken 65', category: 'Chicken Items', price: 210, available: true },
-      { id: 'M003', name: 'Chicken Dry Fry', category: 'Chicken Items', price: 160, available: true },
-      { id: 'M004', name: 'Drums of Havels', category: 'Chicken Items', price: 199, available: true },
-      { id: 'M005', name: 'Chicken Lolipop', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M006', name: 'Crispy Chicken', category: 'Chicken Items', price: 170, available: true },
-      { id: 'M007', name: 'Chicken Manchurian (Dry)', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M008', name: 'Garlic Butter Chicken', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M009', name: 'Dragon Chicken', category: 'Chicken Items', price: 199, available: true },
-      { id: 'M010', name: 'Kampu Chicken', category: 'Chicken Items', price: 210, available: true },
-      { id: 'M011', name: 'Chilli Wings', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M012', name: 'Schezwan Chicken', category: 'Chicken Items', price: 199, available: true },
-      { id: 'M013', name: 'Chicken Hakka Noodles', category: 'Chicken Items', price: 80, available: true },
-      { id: 'M014', name: 'Chicken Schezwan Noodles', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M015', name: 'Chicken Manchurian Noodles', category: 'Chicken Items', price: 80, available: true },
-      { id: 'M016', name: 'Chicken Singapuri Noodles', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M017', name: 'Chicken Hongkong Noodles', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M018', name: 'Tandoori Chicken', category: 'Chicken Items', price: 250, available: true },
-      { id: 'M019', name: 'Tandoori Chicken Leg Pcs.', category: 'Chicken Items', price: 120, available: true },
-      { id: 'M020', name: 'Chicken Tikka', category: 'Chicken Items', price: 170, available: true },
-      { id: 'M021', name: 'Chicken Malai Tikka', category: 'Chicken Items', price: 190, available: true },
-      { id: 'M022', name: 'Chicken Reshmi Kabab', category: 'Chicken Items', price: 200, available: true },
-      { id: 'M023', name: 'Chicken Haryali Tikka', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M024', name: 'Garlic Chicken Tikka', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M025', name: 'A.J.Wani Chicken Tikka', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M026', name: 'Afghani Chicken Tikka', category: 'Chicken Items', price: 190, available: true },
-      { id: 'M027', name: 'Chicken Achari Tikka', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M028', name: 'Chicken Alishan Tikka', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M029', name: 'Chicken Sheek Kabab', category: 'Chicken Items', price: 220, available: true },
-      { id: 'M030', name: 'Chicken Roll', category: 'Chicken Items', price: 70, available: true },
-      { id: 'M031', name: 'Chicken Kathi Roll', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M032', name: 'Chicken Tikka Roll', category: 'Chicken Items', price: 80, available: true },
-      { id: 'M033', name: 'Chicken Malai Tikka Roll', category: 'Chicken Items', price: 100, available: true },
-      { id: 'M034', name: 'Chicken Spring Roll', category: 'Chicken Items', price: 110, available: true },
-      { id: 'M035', name: 'Chicken Momo (8 pcs)', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M036', name: 'Tandoori Fry Momo (8 pcs)', category: 'Chicken Items', price: 70, available: true },
-      { id: 'M037', name: 'Chicken Stick (8 pcs)', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M038', name: 'Chicken Kosha', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M039', name: 'Chicken Curry', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M040', name: 'Chicken Do Pyaza', category: 'Chicken Items', price: 100, available: true },
-      { id: 'M041', name: 'Kadai Chicken', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M042', name: 'Chicken Vorta', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M043', name: 'Chicken Handi', category: 'Chicken Items', price: 90, available: true },
-      { id: 'M044', name: 'Chicken Tikka Masala', category: 'Chicken Items', price: 180, available: true },
-      { id: 'M045', name: 'Chicken Butter Masala', category: 'Chicken Items', price: 120, available: true },
-      { id: 'M046', name: 'Chicken Rogan Josh', category: 'Chicken Items', price: 100, available: true },
+      // Chicken Items (Half & Full where slash rate exists)
+      { id: 'M001', name: 'Chilli Chicken (Dry) (Half)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M002', name: 'Chilli Chicken (Dry) (Full)', category: 'Chicken Items', price: 200, available: true },
+      { id: 'M003', name: 'Chicken 65', category: 'Chicken Items', price: 210, available: true },
+      { id: 'M004', name: 'Chicken Dry Fry', category: 'Chicken Items', price: 160, available: true },
+      { id: 'M005', name: 'Drums of Havels', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M006', name: 'Chicken Lolipop', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M007', name: 'Crispy Chicken', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M008', name: 'Chicken Manchurian (Dry) (Half)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M009', name: 'Chicken Manchurian (Dry) (Full)', category: 'Chicken Items', price: 200, available: true },
+      { id: 'M010', name: 'Garlic Butter Chicken (Half)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M011', name: 'Garlic Butter Chicken (Full)', category: 'Chicken Items', price: 200, available: true },
+      { id: 'M012', name: 'Dragon Chicken', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M013', name: 'Kampu Chicken', category: 'Chicken Items', price: 210, available: true },
+      { id: 'M014', name: 'Chilli Wings', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M015', name: 'Schezwan Chicken (Half)', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M016', name: 'Schezwan Chicken (Full)', category: 'Chicken Items', price: 230, available: true },
+      { id: 'M017', name: 'Chicken Hakka Noodles (Half)', category: 'Chicken Items', price: 80, available: true },
+      { id: 'M018', name: 'Chicken Hakka Noodles (Full)', category: 'Chicken Items', price: 140, available: true },
+      { id: 'M019', name: 'Chicken Schezwan Noodles (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M020', name: 'Chicken Schezwan Noodles (Full)', category: 'Chicken Items', price: 150, available: true },
+      { id: 'M021', name: 'Chicken Manchurian Noodles (Half)', category: 'Chicken Items', price: 80, available: true },
+      { id: 'M022', name: 'Chicken Manchurian Noodles (Full)', category: 'Chicken Items', price: 140, available: true },
+      { id: 'M023', name: 'Chicken Singapuri Noodles (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M024', name: 'Chicken Singapuri Noodles (Full)', category: 'Chicken Items', price: 150, available: true },
+      { id: 'M025', name: 'Chicken Hongkong Noodles (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M026', name: 'Chicken Hongkong Noodles (Full)', category: 'Chicken Items', price: 150, available: true },
+      { id: 'M027', name: 'Tandoori Chicken (Half)', category: 'Chicken Items', price: 250, available: true },
+      { id: 'M028', name: 'Tandoori Chicken (Full)', category: 'Chicken Items', price: 430, available: true },
+      { id: 'M029', name: 'Tandoori Chicken Leg Pcs.', category: 'Chicken Items', price: 120, available: true },
+      { id: 'M030', name: 'Chicken Tikka', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M031', name: 'Chicken Malai Tikka', category: 'Chicken Items', price: 190, available: true },
+      { id: 'M032', name: 'Chicken Reshmi Kabab', category: 'Chicken Items', price: 200, available: true },
+      { id: 'M033', name: 'Chicken Haryali Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M034', name: 'Garlic Chicken Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M035', name: 'A.J.Wani Chicken Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M036', name: 'Afghani Chicken Tikka', category: 'Chicken Items', price: 190, available: true },
+      { id: 'M037', name: 'Chicken Achari Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M038', name: 'Chicken Alishan Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M039', name: 'Chicken Sheek Kabab', category: 'Chicken Items', price: 220, available: true },
+      { id: 'M040', name: 'Chicken Roll', category: 'Chicken Items', price: 70, available: true },
+      { id: 'M041', name: 'Chicken Kathi Roll', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M042', name: 'Chicken Tikka Roll', category: 'Chicken Items', price: 80, available: true },
+      { id: 'M043', name: 'Chicken Malai Tikka Roll', category: 'Chicken Items', price: 100, available: true },
+      { id: 'M044', name: 'Chicken Spring Roll', category: 'Chicken Items', price: 110, available: true },
+      { id: 'M045', name: 'Chicken Momo (8 pcs)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M046', name: 'Tandoori Fry Momo (8 pcs)', category: 'Chicken Items', price: 70, available: true },
+      { id: 'M047', name: 'Chicken Stick (8 pcs)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M048', name: 'Chicken Kosha (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M049', name: 'Chicken Kosha (Full)', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M050', name: 'Chicken Curry (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M051', name: 'Chicken Curry (Full)', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M052', name: 'Chicken Do Pyaza (Half)', category: 'Chicken Items', price: 100, available: true },
+      { id: 'M053', name: 'Chicken Do Pyaza (Full)', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M054', name: 'Kadai Chicken (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M055', name: 'Kadai Chicken (Full)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M056', name: 'Chicken Vorta (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M057', name: 'Chicken Vorta (Full)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M058', name: 'Chicken Handi (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M059', name: 'Chicken Handi (Full)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M060', name: 'Chicken Tikka Masala', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M061', name: 'Chicken Butter Masala (Half)', category: 'Chicken Items', price: 120, available: true },
+      { id: 'M062', name: 'Chicken Butter Masala (Full)', category: 'Chicken Items', price: 230, available: true },
+      { id: 'M063', name: 'Chicken Rogan Josh (Half)', category: 'Chicken Items', price: 100, available: true },
+      { id: 'M064', name: 'Chicken Rogan Josh (Full)', category: 'Chicken Items', price: 199, available: true },
 
-      // Snacks[cite: 17, 22]
-      { id: 'M047', name: 'Chilli Paneer (8 pcs)', category: 'Snacks', price: 180, available: true },
-      { id: 'M048', name: 'Paneer 65', category: 'Snacks', price: 199, available: true },
-      { id: 'M049', name: 'Paneer Manchurian', category: 'Snacks', price: 190, available: true },
-      { id: 'M050', name: 'Veg Manchurian', category: 'Snacks', price: 99, available: true },
-      { id: 'M051', name: 'Honey Chilli Potato', category: 'Snacks', price: 190, available: true },
-      { id: 'M052', name: 'Paneer Pokoda', category: 'Snacks', price: 160, available: true },
-      { id: 'M053', name: 'Veg Pokoda', category: 'Snacks', price: 120, available: true },
-      { id: 'M054', name: 'Mushroom Chilli', category: 'Snacks', price: 160, available: true },
-      { id: 'M055', name: 'Baby Corn Chilli', category: 'Snacks', price: 130, available: true },
-      { id: 'M056', name: 'Crispy Corn Salted Paper', category: 'Snacks', price: 180, available: true },
-      { id: 'M057', name: 'Veg Sizler', category: 'Snacks', price: 199, available: true },
-      { id: 'M058', name: 'Veg Chinese Paletar', category: 'Snacks', price: 250, available: true },
-      { id: 'M059', name: 'Egg Chilli', category: 'Snacks', price: 160, available: true },
-      { id: 'M060', name: 'Chinese Nonveg Platter', category: 'Snacks', price: 299, available: true },
+      // Snacks (Half & Full where slash rate exists)
+      { id: 'M065', name: 'Chilli Paneer (8 pcs) (Half)', category: 'Snacks', price: 180, available: true },
+      { id: 'M066', name: 'Chilli Paneer (8 pcs) (Full)', category: 'Snacks', price: 210, available: true },
+      { id: 'M067', name: 'Paneer 65', category: 'Snacks', price: 199, available: true },
+      { id: 'M068', name: 'Paneer Manchurian (Half)', category: 'Snacks', price: 190, available: true },
+      { id: 'M069', name: 'Paneer Manchurian (Full)', category: 'Snacks', price: 220, available: true },
+      { id: 'M070', name: 'Veg Manchurian (Half)', category: 'Snacks', price: 99, available: true },
+      { id: 'M071', name: 'Veg Manchurian (Full)', category: 'Snacks', price: 120, available: true },
+      { id: 'M072', name: 'Honey Chilli Potato', category: 'Snacks', price: 190, available: true },
+      { id: 'M073', name: 'Paneer Pokoda', category: 'Snacks', price: 160, available: true },
+      { id: 'M074', name: 'Veg Pokoda', category: 'Snacks', price: 120, available: true },
+      { id: 'M075', name: 'Mushroom Chilli (Half)', category: 'Snacks', price: 160, available: true },
+      { id: 'M076', name: 'Mushroom Chilli (Full)', category: 'Snacks', price: 180, available: true },
+      { id: 'M077', name: 'Baby Corn Chilli (Half)', category: 'Snacks', price: 130, available: true },
+      { id: 'M078', name: 'Baby Corn Chilli (Full)', category: 'Snacks', price: 150, available: true },
+      { id: 'M079', name: 'Crispy Corn Salted Paper', category: 'Snacks', price: 180, available: true },
+      { id: 'M080', name: 'Veg Sizler', category: 'Snacks', price: 199, available: true },
+      { id: 'M081', name: 'Veg Chinese Paletar', category: 'Snacks', price: 250, available: true },
+      { id: 'M082', name: 'Egg Chilli', category: 'Snacks', price: 160, available: true },
+      { id: 'M083', name: 'Chinese Nonveg Platter', category: 'Snacks', price: 299, available: true },
 
-      // Rice Items[cite: 18, 23]
-      { id: 'M061', name: 'Veg Fried Rice', category: 'Rice Items', price: 120, available: true },
-      { id: 'M062', name: 'Veg Manchurian Rice', category: 'Rice Items', price: 130, available: true },
-      { id: 'M063', name: 'Veg Schezwan Fried Rice', category: 'Rice Items', price: 150, available: true },
-      { id: 'M064', name: 'Veg Mix Fried Rice', category: 'Rice Items', price: 180, available: true },
-      { id: 'M065', name: 'Paneer Fried Rice', category: 'Rice Items', price: 190, available: true },
-      { id: 'M066', name: 'Mushroom Fried Rice', category: 'Rice Items', price: 160, available: true },
-      { id: 'M067', name: 'Singapore Rice', category: 'Rice Items', price: 160, available: true },
-      { id: 'M068', name: 'Chicken Fried Rice', category: 'Rice Items', price: 160, available: true },
-      { id: 'M069', name: 'Chicken Schezwan Fried Rice', category: 'Rice Items', price: 180, available: true },
-      { id: 'M070', name: 'Chicken Manchurian Fried Rice', category: 'Rice Items', price: 170, available: true },
-      { id: 'M071', name: 'Egg Fried Rice', category: 'Rice Items', price: 130, available: true },
-      { id: 'M072', name: 'Mutton Fried Rice', category: 'Rice Items', price: 180, available: true },
-      { id: 'M073', name: 'Mix Fried Rice', category: 'Rice Items', price: 199, available: true },
-      { id: 'M074', name: 'Hongkong Fried Rice', category: 'Rice Items', price: 170, available: true },
-      { id: 'M075', name: 'Triple Schezwan Rice', category: 'Rice Items', price: 200, available: true },
-      { id: 'M076', name: 'M.S Special Rice', category: 'Rice Items', price: 250, available: true },
-      { id: 'M077', name: 'Steam Rice', category: 'Rice Items', price: 60, available: true },
-      { id: 'M078', name: 'Jeera Rice', category: 'Rice Items', price: 70, available: true },
-      { id: 'M079', name: 'Veg Pulao', category: 'Rice Items', price: 140, available: true },
-      { id: 'M080', name: 'Kaju Pulao', category: 'Rice Items', price: 170, available: true },
-      { id: 'M081', name: 'Kashmiri Pulao', category: 'Rice Items', price: 190, available: true },
-      { id: 'M082', name: 'Green Peas Pulao', category: 'Rice Items', price: 160, available: true },
-      { id: 'M083', name: 'Basmati Pulao', category: 'Rice Items', price: 160, available: true },
-      { id: 'M084', name: 'Chicken Pulao', category: 'Rice Items', price: 180, available: true },
-      { id: 'M085', name: 'Mutton Pulao', category: 'Rice Items', price: 220, available: true },
+      // Rice Items
+      { id: 'M084', name: 'Veg Fried Rice', category: 'Rice Items', price: 120, available: true },
+      { id: 'M085', name: 'Veg Manchurian Rice', category: 'Rice Items', price: 130, available: true },
+      { id: 'M086', name: 'Veg Schezwan Fried Rice', category: 'Rice Items', price: 150, available: true },
+      { id: 'M087', name: 'Veg Mix Fried Rice', category: 'Rice Items', price: 180, available: true },
+      { id: 'M088', name: 'Paneer Fried Rice', category: 'Rice Items', price: 190, available: true },
+      { id: 'M089', name: 'Mushroom Fried Rice', category: 'Rice Items', price: 160, available: true },
+      { id: 'M090', name: 'Singapore Rice', category: 'Rice Items', price: 160, available: true },
+      { id: 'M091', name: 'Chicken Fried Rice', category: 'Rice Items', price: 160, available: true },
+      { id: 'M092', name: 'Chicken Schezwan Fried Rice', category: 'Rice Items', price: 180, available: true },
+      { id: 'M093', name: 'Chicken Manchurian Fried Rice', category: 'Rice Items', price: 170, available: true },
+      { id: 'M094', name: 'Egg Fried Rice', category: 'Rice Items', price: 130, available: true },
+      { id: 'M095', name: 'Mutton Fried Rice', category: 'Rice Items', price: 180, available: true },
+      { id: 'M096', name: 'Mix Fried Rice', category: 'Rice Items', price: 199, available: true },
+      { id: 'M097', name: 'Hongkong Fried Rice', category: 'Rice Items', price: 170, available: true },
+      { id: 'M098', name: 'Triple Schezwan Rice', category: 'Rice Items', price: 200, available: true },
+      { id: 'M099', name: 'M.S Special Rice', category: 'Rice Items', price: 250, available: true },
+      { id: 'M100', name: 'Steam Rice', category: 'Rice Items', price: 60, available: true },
+      { id: 'M101', name: 'Jeera Rice', category: 'Rice Items', price: 70, available: true },
+      { id: 'M102', name: 'Veg Pulao', category: 'Rice Items', price: 140, available: true },
+      { id: 'M103', name: 'Kaju Pulao', category: 'Rice Items', price: 170, available: true },
+      { id: 'M104', name: 'Kashmiri Pulao', category: 'Rice Items', price: 190, available: true },
+      { id: 'M105', name: 'Green Peas Pulao', category: 'Rice Items', price: 160, available: true },
+      { id: 'M106', name: 'Basmati Pulao', category: 'Rice Items', price: 160, available: true },
+      { id: 'M107', name: 'Chicken Pulao', category: 'Rice Items', price: 180, available: true },
+      { id: 'M108', name: 'Mutton Pulao', category: 'Rice Items', price: 220, available: true },
 
-      // Biryani Items[cite: 18, 19, 24]
-      { id: 'M086', name: 'Chicken Biryani', category: 'Biryani Items', price: 90, available: true },
-      { id: 'M087', name: 'Chicken Hyderabadi Biryani', category: 'Biryani Items', price: 120, available: true },
-      { id: 'M088', name: 'Chicken Tikka Biryani', category: 'Biryani Items', price: 100, available: true },
-      { id: 'M089', name: 'Egg Biryani', category: 'Biryani Items', price: 80, available: true },
-      { id: 'M090', name: 'Aloo Biryani', category: 'Biryani Items', price: 70, available: true },
-      { id: 'M091', name: 'Paneer Tikka Biryani', category: 'Biryani Items', price: 90, available: true },
-      { id: 'M092', name: 'Mutton Biryani', category: 'Biryani Items', price: 140, available: true }
+      // Biryani Items (Half & Full)
+      { id: 'M109', name: 'Chicken Biryani (Half)', category: 'Biryani Items', price: 90, available: true },
+      { id: 'M110', name: 'Chicken Biryani (Full)', category: 'Biryani Items', price: 140, available: true },
+      { id: 'M111', name: 'Chicken Hyderabadi Biryani (Half)', category: 'Biryani Items', price: 120, available: true },
+      { id: 'M112', name: 'Chicken Hyderabadi Biryani (Full)', category: 'Biryani Items', price: 180, available: true },
+      { id: 'M113', name: 'Chicken Tikka Biryani (Half)', category: 'Biryani Items', price: 100, available: true },
+      { id: 'M114', name: 'Chicken Tikka Biryani (Full)', category: 'Biryani Items', price: 160, available: true },
+      { id: 'M115', name: 'Egg Biryani (Half)', category: 'Biryani Items', price: 80, available: true },
+      { id: 'M116', name: 'Egg Biryani (Full)', category: 'Biryani Items', price: 100, available: true },
+      { id: 'M117', name: 'Aloo Biryani (Half)', category: 'Biryani Items', price: 70, available: true },
+      { id: 'M118', name: 'Aloo Biryani (Full)', category: 'Biryani Items', price: 90, available: true },
+      { id: 'M119', name: 'Paneer Tikka Biryani (Half)', category: 'Biryani Items', price: 90, available: true },
+      { id: 'M120', name: 'Paneer Tikka Biryani (Full)', category: 'Biryani Items', price: 140, available: true },
+      { id: 'M121', name: 'Mutton Biryani (Half)', category: 'Biryani Items', price: 140, available: true },
+      { id: 'M122', name: 'Mutton Biryani (Full)', category: 'Biryani Items', price: 240, available: true }
     ];
 
     const NAV_ITEMS = [
@@ -1538,7 +1568,7 @@
                 type="text"
                 value="${posSearchQuery}"
                 oninput="handlePosSearchInput(this.value)"
-                placeholder="Search dish (e.g. Chicken, Biryani, Rice)..."
+                placeholder="Search dish (e.g. Chicken Biryani, Half, Full)..."
                 class="w-full sm:w-64 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
@@ -1991,7 +2021,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-white">Category-Wise Menu &amp; Price Setup (${filtered.length} / ${state.menu.length} Items)</h2>
-              <p class="text-xs text-slate-400">Verified MS CAFE &amp; RESTAURANT menu loaded. Search any item below, add new dishes, or update prices anytime (1s Live Sync).</p>
+              <p class="text-xs text-slate-400">Half &amp; Full menu items loaded. Search any item below, add new dishes, or update prices anytime (1s Live Sync).</p>
             </div>
             <div class="w-full sm:w-72">
               <input
@@ -2970,8 +3000,8 @@
         type: 'Dine In',
         table: 'T1',
         payment: 'Cash',
-        items: 'Chicken Biryani x1',
-        itemLines: [{ name: 'Chicken Biryani', qty: 1, rate: 90, amount: 90 }],
+        items: 'Chicken Biryani (Half) x1',
+        itemLines: [{ name: 'Chicken Biryani (Half)', qty: 1, rate: 90, amount: 90 }],
         subtotal: 90,
         gst: 0,
         amount: 90,
