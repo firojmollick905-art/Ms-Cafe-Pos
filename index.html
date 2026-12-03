@@ -504,6 +504,7 @@
       { id: 'staff', label: 'Staff & Access', icon: 'shield', adminOnly: true },
       { id: 'attendance', label: 'Staff Attendance', icon: 'calendar', permKey: 'canAttendance' },
       { id: 'salary', label: 'Staff Advance + Salary', icon: 'salary', permKey: 'canSalary' },
+      { id: 'printer', label: 'Printer & Bluetooth', icon: 'printer', permKey: 'canPos' },
       { id: 'settings', label: 'Settings', icon: 'gear', adminOnly: true }
     ];
 
@@ -1030,6 +1031,7 @@
         shield: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />',
         calendar: '<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />',
         salary: '<path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />',
+        printer: '<path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />',
         gear: '<path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />'
       };
       return `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">${map[iconName] || map.home}</svg>`;
@@ -2639,6 +2641,93 @@
       `;
     }
 
+    function savePrinterSettingsOnly() {
+      const pWidthEl = document.getElementById('pr-set-paper');
+      const pTypeEl = document.getElementById('pr-set-mode');
+      const pFeedEl = document.getElementById('pr-set-feed');
+      const pLanEl = document.getElementById('pr-set-lan');
+      const pAutoSilentEl = document.getElementById('pr-set-silent');
+      if (pWidthEl) state.settings.paperWidth = pWidthEl.value;
+      if (pTypeEl) state.settings.printerType = pTypeEl.value;
+      if (pFeedEl) state.settings.feedLines = Math.max(1, Math.min(8, Number(pFeedEl.value) || 3));
+      if (pLanEl) state.settings.lanPrinterHost = pLanEl.value.trim();
+      if (pAutoSilentEl) state.settings.silentDirectMode = pAutoSilentEl.value;
+      saveState(true);
+      renderAll();
+      showToast('Printer & Bluetooth settings saved');
+    }
+
+    function renderPrinterSettingsView() {
+      const pType = state.settings.printerType || '58mm Bluetooth Thermal (SC588 / MTP-2)';
+      const pWidth = state.settings.paperWidth || '58mm';
+      const silentMode = state.settings.silentDirectMode || 'direct_no_dialog';
+      return `
+        <div class="card-surface p-4 sm:p-6 space-y-5 max-w-4xl">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Printer &amp; Bluetooth Settings</h2>
+            <p class="text-xs text-slate-400">Pair your 58mm Bluetooth thermal printer (MTP-2 / SC588) or configure Wi-Fi / LAN / USB printer here once—then Print KOT and Settle &amp; Print Bill will print directly without browser popup dialogs.</p>
+          </div>
+
+          <div class="card-elevated p-4 space-y-4 text-xs border border-sky-500/30">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-amber-400 text-sm">1. Bluetooth Thermal Printer Pairing (58mm / 80mm)</div>
+                <div class="text-slate-300 mt-1">
+                  Status:
+                  ${btUniversal.connected
+                    ? `<span class="text-emerald-400 font-bold">Connected to ${btUniversal.name}</span>`
+                    : `<span class="text-amber-300 font-semibold">Not paired yet — click "Pair Bluetooth Printer" below</span>`}
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="connectUniversalBluetoothPrinter()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold">Pair Bluetooth Printer</button>
+                <button type="button" onclick="sendUniversalTestPrint()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">Test Print</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-elevated p-4 space-y-4 text-xs">
+            <div class="font-bold text-amber-400 text-sm">2. Printer Mode &amp; Direct Print Configuration</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-slate-400 block mb-1">Printer Connection Type</label>
+                <select id="pr-set-mode" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+                  <option value="58mm Bluetooth Thermal (SC588 / MTP-2)" ${pType === '58mm Bluetooth Thermal (SC588 / MTP-2)' ? 'selected' : ''}>58mm Bluetooth Thermal (SC588 / MTP-2)</option>
+                  <option value="Wi-Fi / LAN Thermal Printer" ${pType === 'Wi-Fi / LAN Thermal Printer' ? 'selected' : ''}>Wi-Fi / LAN Thermal Printer</option>
+                  <option value="USB / OS Default Silent Printer" ${pType === 'USB / OS Default Silent Printer' ? 'selected' : ''}>USB / OS Default Silent Printer</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-slate-400 block mb-1">Paper Roll Width</label>
+                <select id="pr-set-paper" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+                  <option value="58mm" ${pWidth === '58mm' ? 'selected' : ''}>58mm Thermal Roll</option>
+                  <option value="80mm" ${pWidth === '80mm' ? 'selected' : ''}>80mm (3-inch) Thermal Roll</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-slate-400 block mb-1">Direct Print Behavior (On KOT / Bill Click)</label>
+                <select id="pr-set-silent" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+                  <option value="direct_no_dialog" ${silentMode === 'direct_no_dialog' ? 'selected' : ''}>Direct Silent Print (No Browser Print Dialog)</option>
+                  <option value="browser_dialog_fallback" ${silentMode === 'browser_dialog_fallback' ? 'selected' : ''}>Browser Print Dialog Fallback (If BT Not Paired)</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-slate-400 block mb-1">Paper Feed Lines After Print</label>
+                <input id="pr-set-feed" type="number" min="1" max="8" value="${state.settings.feedLines || 3}" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="text-slate-400 block mb-1">Wi-Fi / LAN Printer Bridge URL or IP (Optional)</label>
+                <input id="pr-set-lan" type="text" value="${state.settings.lanPrinterHost || ''}" placeholder="e.g. http://192.168.1.50:9100/print (Leave blank for Bluetooth)" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              </div>
+            </div>
+            <div class="pt-2 flex justify-end">
+              <button type="button" onclick="savePrinterSettingsOnly()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Save Printer Settings</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderSettingsView() {
       const admin = isAdminRole();
       const pType = state.settings.printerType || '58mm Bluetooth Thermal (SC588 / MTP-2)';
@@ -2978,16 +3067,43 @@
       });
     }
 
-    async function printActiveReceiptUniversal() {
+    async function sendReceiptToLanBridgeIfConfigured(bytes) {
+      const lanUrl = (state.settings && state.settings.lanPrinterHost || '').trim();
+      if (!lanUrl) return false;
+      try {
+        const res = await fetch(lanUrl, { method: 'POST', body: bytes, mode: 'no-cors' });
+        return !!res;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function printActiveReceiptUniversal(forceBrowserDialog = false) {
       if (isPrintingNow) return;
-      if (lastPrintedOrder && btUniversal.connected && btUniversal.characteristic) {
-        const bytes = buildEscPosReceiptBytes(lastPrintedOrder, activePrintMode, lastPrintedOrder._kotNo);
+      const bytes = lastPrintedOrder ? buildEscPosReceiptBytes(lastPrintedOrder, activePrintMode, lastPrintedOrder._kotNo) : null;
+
+      if (bytes && btUniversal.connected && btUniversal.characteristic) {
         const sentBt = await sendBytesToBluetoothPrinter(bytes);
         if (sentBt) {
           showToast(`${activePrintMode === 'KOT' ? 'KOT' : 'Bill'} printed directly on ${btUniversal.name}`);
           return;
         }
       }
+
+      if (bytes && state.settings && state.settings.lanPrinterHost) {
+        const sentLan = await sendReceiptToLanBridgeIfConfigured(bytes);
+        if (sentLan) {
+          showToast(`${activePrintMode === 'KOT' ? 'KOT' : 'Bill'} sent directly to Wi-Fi/LAN printer`);
+          return;
+        }
+      }
+
+      const silentMode = (state.settings && state.settings.silentDirectMode) || 'direct_no_dialog';
+      if (!forceBrowserDialog && silentMode === 'direct_no_dialog') {
+        showToast(`${activePrintMode === 'KOT' ? 'KOT' : 'Bill'} dispatched (Pair Bluetooth in "Printer & Bluetooth" for physical roll print)`);
+        return;
+      }
+
       const sheet = document.getElementById('direct-print-sheet');
       const area = document.getElementById('thermal-print-area');
       if (!sheet || !area) return;
@@ -3182,6 +3298,7 @@
         staff: renderStaffView,
         attendance: renderAttendanceView,
         salary: renderSalaryView,
+        printer: renderPrinterSettingsView,
         settings: renderSettingsView
       };
       const fn = map[state.activeView] || renderDashboardView;
