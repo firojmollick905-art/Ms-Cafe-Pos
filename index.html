@@ -2671,19 +2671,42 @@
           <div class="card-elevated p-4 space-y-4 text-xs border border-sky-500/30">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div class="font-bold text-amber-400 text-sm">1. Bluetooth Thermal Printer Pairing (58mm / 80mm)</div>
+                <div class="font-bold text-amber-400 text-sm">1. Bluetooth Thermal Printer Search &amp; Pairing (58mm / 80mm)</div>
                 <div class="text-slate-300 mt-1">
                   Status:
                   ${btUniversal.connected
                     ? `<span class="text-emerald-400 font-bold">Connected to ${btUniversal.name}</span>`
-                    : `<span class="text-amber-300 font-semibold">Not paired yet — click "Pair Bluetooth Printer" below</span>`}
+                    : `<span class="text-amber-300 font-semibold">Not paired yet — enter printer name (optional) and click "Search &amp; Pair Bluetooth"</span>`}
                 </div>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="connectUniversalBluetoothPrinter()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold">Pair Bluetooth Printer</button>
+                <button type="button" onclick="connectUniversalBluetoothPrinter(true)" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold">Search &amp; Pair Bluetooth</button>
+                <button type="button" onclick="connectUniversalBluetoothPrinter(false)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold">Scan All Devices</button>
+                ${btUniversal.connected ? `<button type="button" onclick="disconnectUniversalBluetoothPrinter()" class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-300 font-bold">Disconnect</button>` : ''}
                 <button type="button" onclick="sendUniversalTestPrint()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold">Test Print</button>
               </div>
             </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800">
+              <div class="sm:col-span-2">
+                <label class="text-slate-400 block mb-1">Search Bluetooth Printer Name Prefix (e.g. MTP-2, SC588, RPP, BlueTooth Printer)</label>
+                <input id="bt-search-name-input" type="text" value="${state.settings.btSearchPrefix || ''}" oninput="state.settings.btSearchPrefix = this.value; saveState(false);" placeholder="Type printer name to filter or leave blank to search all..." class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              </div>
+              <div class="flex items-end">
+                <button type="button" onclick="connectUniversalBluetoothPrinter(true)" class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Search Bluetooth Device</button>
+              </div>
+            </div>
+            ${Array.isArray(state.settings.pairedBtHistory) && state.settings.pairedBtHistory.length > 0 ? `
+              <div class="pt-2 border-t border-slate-800">
+                <div class="text-[11px] text-slate-400 mb-1.5">Saved / Previously Searched Printers:</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${state.settings.pairedBtHistory.map(pName => `
+                    <button type="button" onclick="document.getElementById('bt-search-name-input').value='${pName.replace(/'/g, "\'")}'; state.settings.btSearchPrefix='${pName.replace(/'/g, "\'")}'; connectUniversalBluetoothPrinter(true);" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-sky-300 font-semibold">
+                      ${pName} (Reconnect)
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
           </div>
 
           <div class="card-elevated p-4 space-y-4 text-xs">
@@ -2879,22 +2902,41 @@
       }
     }
 
-    async function connectUniversalBluetoothPrinter() {
+    function disconnectUniversalBluetoothPrinter() {
+      try {
+        if (btUniversal.device && btUniversal.device.gatt && btUniversal.device.gatt.connected) {
+          btUniversal.device.gatt.disconnect();
+        }
+      } catch (e) {}
+      btUniversal.device = null;
+      btUniversal.characteristic = null;
+      btUniversal.connected = false;
+      btUniversal.name = '';
+      renderAll();
+      showToast('Bluetooth printer disconnected');
+    }
+
+    async function connectUniversalBluetoothPrinter(useSearchFilter = true) {
       if (!navigator.bluetooth) {
         showToast('Web Bluetooth not supported in this browser — use Chrome/Edge or Android BT');
         return;
       }
+      const optionalServices = [
+        '000018f0-0000-1000-8000-00805f9b34fb',
+        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+        '0000ff00-0000-1000-8000-00805f9b34fb',
+        '0000fee7-0000-1000-8000-00805f9b34fb'
+      ];
+      const inpEl = document.getElementById('bt-search-name-input');
+      const prefix = useSearchFilter && inpEl ? inpEl.value.trim() : '';
+      const requestOptions = prefix
+        ? { filters: [{ namePrefix: prefix }], optionalServices }
+        : { acceptAllDevices: true, optionalServices };
+
       try {
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: [
-            '000018f0-0000-1000-8000-00805f9b34fb',
-            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-            'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-            '0000ff00-0000-1000-8000-00805f9b34fb',
-            '0000fee7-0000-1000-8000-00805f9b34fb'
-          ]
-        });
+        showToast(prefix ? `Searching Bluetooth devices starting with "${prefix}"...` : 'Scanning nearby Bluetooth printers...');
+        const device = await navigator.bluetooth.requestDevice(requestOptions);
         const server = await device.gatt.connect();
         const services = await server.getPrimaryServices();
         for (const svc of services) {
@@ -2904,9 +2946,14 @@
               btUniversal.device = device;
               btUniversal.characteristic = ch;
               btUniversal.connected = true;
-              btUniversal.name = device.name || '58mm BT Printer';
+              btUniversal.name = device.name || prefix || '58mm BT Printer';
               state.settings.paperWidth = '58mm';
               state.settings.btPrinterName = btUniversal.name;
+              if (!Array.isArray(state.settings.pairedBtHistory)) state.settings.pairedBtHistory = [];
+              if (btUniversal.name && !state.settings.pairedBtHistory.includes(btUniversal.name)) {
+                state.settings.pairedBtHistory.unshift(btUniversal.name);
+                state.settings.pairedBtHistory = state.settings.pairedBtHistory.slice(0, 6);
+              }
               saveState(false);
               renderAll();
               showToast(`58mm Bluetooth Connected: ${btUniversal.name}`);
@@ -2916,7 +2963,7 @@
         }
         showToast('58mm BT paired');
       } catch (e) {
-        showToast('58mm BT pairing cancelled');
+        showToast('Bluetooth search cancelled or no matching device found');
       }
     }
 
