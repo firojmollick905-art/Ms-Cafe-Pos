@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MS CAFE &amp; RESTAURANT POS | Final</title>
+  <title>MS CAFE &amp; RESTAURANT POS | Final Complete</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -169,7 +169,7 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-            <div class="flex items-center gap-1.5 bg-[#131e33] border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs">
+            <div class="flex items-center gap-1.5 bg-[#131e33] border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs" title="View any date's records (Billing is strictly locked to Today's date)">
               <span id="header-date-badge" class="text-amber-300 font-bold hidden sm:inline">View Date:</span>
               <input id="header-date-input" type="date" onchange="handleDateChange(this.value)" class="bg-transparent text-slate-100 font-semibold focus:outline-none text-xs" />
             </div>
@@ -184,7 +184,7 @@
                 <div id="header-user-name" class="text-xs font-bold text-white">Admin</div>
                 <div id="header-user-role" class="text-[10px] text-slate-400">Owner</div>
               </div>
-              <button onclick="lockPosSession()" class="px-2 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-[11px] font-bold text-rose-200 transition">Lock</button>
+              <button onclick="lockPosSession()" class="px-2 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-[11px] font-bold text-rose-200 transition" title="Lock POS">Lock</button>
               <button onclick="openAuthModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-amber-300 transition">Login / Role</button>
             </div>
           </div>
@@ -196,7 +196,7 @@
           <div class="flex items-center gap-3">
             <span class="font-bold text-slate-200">MS CAFE &amp; RESTAURANT POS</span>
             <span class="text-slate-600">|</span>
-            <span>KOT &amp; Bill Print Fixed</span>
+            <span>Final Complete (58mm BT + Staff + Table + Menu + KOT/Bill)</span>
           </div>
           <div class="flex flex-wrap items-center gap-4">
             <span class="flex items-center gap-1.5 text-emerald-400 font-semibold">
@@ -220,17 +220,20 @@
       <div id="print-modal-header" class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
         <div>
           <h3 id="print-modal-title" class="text-base font-bold text-amber-400">Receipt Preview</h3>
-          <p id="print-printer-status" class="text-[11px] text-emerald-300">Thermal Receipt Ready</p>
+          <p id="print-printer-status" class="text-[11px] text-emerald-300">58mm BT / Thermal Receipt Ready</p>
         </div>
         <button onclick="closePrintModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white">✕</button>
       </div>
       <div id="print-modal-preview-box" class="flex justify-center bg-[#070b14] p-4 rounded-xl border border-slate-800 overflow-x-auto">
-        <div id="thermal-print-area" class="bg-white text-slate-900 font-mono text-xs p-2 rounded shadow-md transition-all" style="width: 272px;"></div>
+        <div id="thermal-print-area" class="bg-white text-slate-900 font-mono text-xs p-2 rounded shadow-md transition-all" style="width: 224px;"></div>
       </div>
       <div id="print-modal-footer" class="mt-4 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <button type="button" onclick="togglePaperWidth()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200">
-            Paper: <span id="modal-paper-label">80mm</span>
+            Paper: <span id="modal-paper-label">58mm</span>
+          </button>
+          <button type="button" onclick="connectUniversalBluetoothPrinter()" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-xs font-bold text-sky-300">
+            58mm BT Pair
           </button>
         </div>
         <div class="flex items-center gap-2">
@@ -301,7 +304,7 @@
 
   <script>
     const STORAGE_KEY = 'MS_CAFE_RESTAURANT_POS_V2_STATE';
-    const STATE_VERSION = 36;
+    const STATE_VERSION = 37;
     const SYNC_CHANNEL_NAME = 'MS_CAFE_RESTAURANT_POS_SYNC_V2';
     const LIVE_SYNC_INTERVAL_MS = 1000;
     const FIREBASE_ROOM_URL = 'https://rasoi-food-park-d2aab-default-rtdb.asia-southeast1.firebasedatabase.app/pos_rooms/MsCafeRestaurant2026_v2.json';
@@ -310,25 +313,150 @@
     let activePrintMode = 'BILL';
     let posSearchQuery = '';
     let menuSearchQuery = '';
-    let customerSearchQuery = '';
+    let menuFilterCategory = 'All';
+    let reportPeriodFilter = 'Weekly';
     let isPrintingNow = false;
     let isPushingFirebase = false;
     let isPullingFirebase = false;
     let hasDirtyLocalChanges = false;
-    let lastSyncedSignature = '';
     let pendingDeleteOrderId = null;
     let lastPrintedOrder = null;
     let broadcastChannel = null;
     let _isSubmittingPosOrder = false;
     let _lastOrderSubmitMeta = { fingerprint: '', at: 0 };
-    let menuFilterCategory = 'All';
-    let reportPeriodFilter = 'Weekly';
+
+    const btUniversal = { device: null, characteristic: null, connected: false, name: '' };
 
     const CATEGORIES = [
       { id: 'Chicken Items', label: 'Chicken Items', accent: 'from-rose-950/80 to-slate-950' },
       { id: 'Snacks', label: 'Snacks', accent: 'from-amber-950/80 to-slate-950' },
       { id: 'Rice Items', label: 'Rice Items', accent: 'from-sky-950/80 to-slate-950' },
       { id: 'Biryani Items', label: 'Biryani Items', accent: 'from-emerald-950/80 to-slate-950' }
+    ];
+
+    const DEFAULT_MS_CAFE_MENU = [
+      { id: 'M001', name: 'Chilli Chicken (Dry) (Half)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M002', name: 'Chilli Chicken (Dry) (Full)', category: 'Chicken Items', price: 200, available: true },
+      { id: 'M003', name: 'Chicken 65', category: 'Chicken Items', price: 210, available: true },
+      { id: 'M004', name: 'Chicken Dry Fry', category: 'Chicken Items', price: 160, available: true },
+      { id: 'M005', name: 'Drums of Havels', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M006', name: 'Chicken Lolipop', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M007', name: 'Crispy Chicken', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M008', name: 'Chicken Manchurian (Dry) (Half)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M009', name: 'Chicken Manchurian (Dry) (Full)', category: 'Chicken Items', price: 200, available: true },
+      { id: 'M010', name: 'Garlic Butter Chicken (Half)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M011', name: 'Garlic Butter Chicken (Full)', category: 'Chicken Items', price: 200, available: true },
+      { id: 'M012', name: 'Dragon Chicken', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M013', name: 'Kampu Chicken', category: 'Chicken Items', price: 210, available: true },
+      { id: 'M014', name: 'Chilli Wings', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M015', name: 'Schezwan Chicken (Half)', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M016', name: 'Schezwan Chicken (Full)', category: 'Chicken Items', price: 230, available: true },
+      { id: 'M017', name: 'Chicken Hakka Noodles (Half)', category: 'Chicken Items', price: 80, available: true },
+      { id: 'M018', name: 'Chicken Hakka Noodles (Full)', category: 'Chicken Items', price: 140, available: true },
+      { id: 'M019', name: 'Chicken Schezwan Noodles (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M020', name: 'Chicken Schezwan Noodles (Full)', category: 'Chicken Items', price: 150, available: true },
+      { id: 'M021', name: 'Chicken Manchurian Noodles (Half)', category: 'Chicken Items', price: 80, available: true },
+      { id: 'M022', name: 'Chicken Manchurian Noodles (Full)', category: 'Chicken Items', price: 140, available: true },
+      { id: 'M023', name: 'Chicken Singapuri Noodles (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M024', name: 'Chicken Singapuri Noodles (Full)', category: 'Chicken Items', price: 150, available: true },
+      { id: 'M025', name: 'Chicken Hongkong Noodles (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M026', name: 'Chicken Hongkong Noodles (Full)', category: 'Chicken Items', price: 150, available: true },
+      { id: 'M027', name: 'Tandoori Chicken (Half)', category: 'Chicken Items', price: 250, available: true },
+      { id: 'M028', name: 'Tandoori Chicken (Full)', category: 'Chicken Items', price: 430, available: true },
+      { id: 'M029', name: 'Tandoori Chicken Leg Pcs.', category: 'Chicken Items', price: 120, available: true },
+      { id: 'M030', name: 'Chicken Tikka', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M031', name: 'Chicken Malai Tikka', category: 'Chicken Items', price: 190, available: true },
+      { id: 'M032', name: 'Chicken Reshmi Kabab', category: 'Chicken Items', price: 200, available: true },
+      { id: 'M033', name: 'Chicken Haryali Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M034', name: 'Garlic Chicken Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M035', name: 'A.J.Wani Chicken Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M036', name: 'Afghani Chicken Tikka', category: 'Chicken Items', price: 190, available: true },
+      { id: 'M037', name: 'Chicken Achari Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M038', name: 'Chicken Alishan Tikka', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M039', name: 'Chicken Sheek Kabab', category: 'Chicken Items', price: 220, available: true },
+      { id: 'M040', name: 'Chicken Roll', category: 'Chicken Items', price: 70, available: true },
+      { id: 'M041', name: 'Chicken Kathi Roll', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M042', name: 'Chicken Tikka Roll', category: 'Chicken Items', price: 80, available: true },
+      { id: 'M043', name: 'Chicken Malai Tikka Roll', category: 'Chicken Items', price: 100, available: true },
+      { id: 'M044', name: 'Chicken Spring Roll', category: 'Chicken Items', price: 110, available: true },
+      { id: 'M045', name: 'Chicken Momo (8 pcs)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M046', name: 'Tandoori Fry Momo (8 pcs)', category: 'Chicken Items', price: 70, available: true },
+      { id: 'M047', name: 'Chicken Stick (8 pcs)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M048', name: 'Chicken Kosha (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M049', name: 'Chicken Kosha (Full)', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M050', name: 'Chicken Curry (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M051', name: 'Chicken Curry (Full)', category: 'Chicken Items', price: 170, available: true },
+      { id: 'M052', name: 'Chicken Do Pyaza (Half)', category: 'Chicken Items', price: 100, available: true },
+      { id: 'M053', name: 'Chicken Do Pyaza (Full)', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M054', name: 'Kadai Chicken (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M055', name: 'Kadai Chicken (Full)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M056', name: 'Chicken Vorta (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M057', name: 'Chicken Vorta (Full)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M058', name: 'Chicken Handi (Half)', category: 'Chicken Items', price: 90, available: true },
+      { id: 'M059', name: 'Chicken Handi (Full)', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M060', name: 'Chicken Tikka Masala', category: 'Chicken Items', price: 180, available: true },
+      { id: 'M061', name: 'Chicken Butter Masala (Half)', category: 'Chicken Items', price: 120, available: true },
+      { id: 'M062', name: 'Chicken Butter Masala (Full)', category: 'Chicken Items', price: 230, available: true },
+      { id: 'M063', name: 'Chicken Rogan Josh (Half)', category: 'Chicken Items', price: 100, available: true },
+      { id: 'M064', name: 'Chicken Rogan Josh (Full)', category: 'Chicken Items', price: 199, available: true },
+      { id: 'M065', name: 'Chilli Paneer (8 pcs) (Half)', category: 'Snacks', price: 180, available: true },
+      { id: 'M066', name: 'Chilli Paneer (8 pcs) (Full)', category: 'Snacks', price: 210, available: true },
+      { id: 'M067', name: 'Paneer 65', category: 'Snacks', price: 199, available: true },
+      { id: 'M068', name: 'Paneer Manchurian (Half)', category: 'Snacks', price: 190, available: true },
+      { id: 'M069', name: 'Paneer Manchurian (Full)', category: 'Snacks', price: 220, available: true },
+      { id: 'M070', name: 'Veg Manchurian (Half)', category: 'Snacks', price: 99, available: true },
+      { id: 'M071', name: 'Veg Manchurian (Full)', category: 'Snacks', price: 120, available: true },
+      { id: 'M072', name: 'Honey Chilli Potato', category: 'Snacks', price: 190, available: true },
+      { id: 'M073', name: 'Paneer Pokoda', category: 'Snacks', price: 160, available: true },
+      { id: 'M074', name: 'Veg Pokoda', category: 'Snacks', price: 120, available: true },
+      { id: 'M075', name: 'Mushroom Chilli (Half)', category: 'Snacks', price: 160, available: true },
+      { id: 'M076', name: 'Mushroom Chilli (Full)', category: 'Snacks', price: 180, available: true },
+      { id: 'M077', name: 'Baby Corn Chilli (Half)', category: 'Snacks', price: 130, available: true },
+      { id: 'M078', name: 'Baby Corn Chilli (Full)', category: 'Snacks', price: 150, available: true },
+      { id: 'M079', name: 'Crispy Corn Salted Paper', category: 'Snacks', price: 180, available: true },
+      { id: 'M080', name: 'Veg Sizler', category: 'Snacks', price: 199, available: true },
+      { id: 'M081', name: 'Veg Chinese Paletar', category: 'Snacks', price: 250, available: true },
+      { id: 'M082', name: 'Egg Chilli', category: 'Snacks', price: 160, available: true },
+      { id: 'M083', name: 'Chinese Nonveg Platter', category: 'Snacks', price: 299, available: true },
+      { id: 'M084', name: 'Veg Fried Rice', category: 'Rice Items', price: 120, available: true },
+      { id: 'M085', name: 'Veg Manchurian Rice', category: 'Rice Items', price: 130, available: true },
+      { id: 'M086', name: 'Veg Schezwan Fried Rice', category: 'Rice Items', price: 150, available: true },
+      { id: 'M087', name: 'Veg Mix Fried Rice', category: 'Rice Items', price: 180, available: true },
+      { id: 'M088', name: 'Paneer Fried Rice', category: 'Rice Items', price: 190, available: true },
+      { id: 'M089', name: 'Mushroom Fried Rice', category: 'Rice Items', price: 160, available: true },
+      { id: 'M090', name: 'Singapore Rice', category: 'Rice Items', price: 160, available: true },
+      { id: 'M091', name: 'Chicken Fried Rice', category: 'Rice Items', price: 160, available: true },
+      { id: 'M092', name: 'Chicken Schezwan Fried Rice', category: 'Rice Items', price: 180, available: true },
+      { id: 'M093', name: 'Chicken Manchurian Fried Rice', category: 'Rice Items', price: 170, available: true },
+      { id: 'M094', name: 'Egg Fried Rice', category: 'Rice Items', price: 130, available: true },
+      { id: 'M095', name: 'Mutton Fried Rice', category: 'Rice Items', price: 180, available: true },
+      { id: 'M096', name: 'Mix Fried Rice', category: 'Rice Items', price: 199, available: true },
+      { id: 'M097', name: 'Hongkong Fried Rice', category: 'Rice Items', price: 170, available: true },
+      { id: 'M098', name: 'Triple Schezwan Rice', category: 'Rice Items', price: 200, available: true },
+      { id: 'M099', name: 'M.S Special Rice', category: 'Rice Items', price: 250, available: true },
+      { id: 'M100', name: 'Steam Rice', category: 'Rice Items', price: 60, available: true },
+      { id: 'M101', name: 'Jeera Rice', category: 'Rice Items', price: 70, available: true },
+      { id: 'M102', name: 'Veg Pulao', category: 'Rice Items', price: 140, available: true },
+      { id: 'M103', name: 'Kaju Pulao', category: 'Rice Items', price: 170, available: true },
+      { id: 'M104', name: 'Kashmiri Pulao', category: 'Rice Items', price: 190, available: true },
+      { id: 'M105', name: 'Green Peas Pulao', category: 'Rice Items', price: 160, available: true },
+      { id: 'M106', name: 'Basmati Pulao', category: 'Rice Items', price: 160, available: true },
+      { id: 'M107', name: 'Chicken Pulao', category: 'Rice Items', price: 180, available: true },
+      { id: 'M108', name: 'Mutton Pulao', category: 'Rice Items', price: 220, available: true },
+      { id: 'M109', name: 'Chicken Biryani (Half)', category: 'Biryani Items', price: 90, available: true },
+      { id: 'M110', name: 'Chicken Biryani (Full)', category: 'Biryani Items', price: 140, available: true },
+      { id: 'M111', name: 'Chicken Hyderabadi Biryani (Half)', category: 'Biryani Items', price: 120, available: true },
+      { id: 'M112', name: 'Chicken Hyderabadi Biryani (Full)', category: 'Biryani Items', price: 180, available: true },
+      { id: 'M113', name: 'Chicken Tikka Biryani (Half)', category: 'Biryani Items', price: 100, available: true },
+      { id: 'M114', name: 'Chicken Tikka Biryani (Full)', category: 'Biryani Items', price: 160, available: true },
+      { id: 'M115', name: 'Egg Biryani (Half)', category: 'Biryani Items', price: 80, available: true },
+      { id: 'M116', name: 'Egg Biryani (Full)', category: 'Biryani Items', price: 100, available: true },
+      { id: 'M117', name: 'Aloo Biryani (Half)', category: 'Biryani Items', price: 70, available: true },
+      { id: 'M118', name: 'Aloo Biryani (Full)', category: 'Biryani Items', price: 90, available: true },
+      { id: 'M119', name: 'Paneer Tikka Biryani (Half)', category: 'Biryani Items', price: 90, available: true },
+      { id: 'M120', name: 'Paneer Tikka Biryani (Full)', category: 'Biryani Items', price: 140, available: true },
+      { id: 'M121', name: 'Mutton Biryani (Half)', category: 'Biryani Items', price: 140, available: true },
+      { id: 'M122', name: 'Mutton Biryani (Full)', category: 'Biryani Items', price: 240, available: true }
     ];
 
     const NAV_ITEMS = [
@@ -357,12 +485,9 @@
         reportFromDate: todayStr,
         reportToDate: todayStr,
         branch: 'MS CAFE & RESTAURANT (Main)',
-        chartRange: 'Today',
         selectedCategory: 'All',
         posOrderType: 'Dine In',
         posTableId: 'T1',
-        posCustomerPhone: '',
-        posCustomerName: '',
         posPaymentMethod: 'Cash',
         authSession: { role: 'Admin', userName: 'Admin', title: 'Owner' },
         authCredentials: { adminPassword: '', staffPassword: '' },
@@ -371,19 +496,15 @@
         tablesUpdatedAt: 0,
         tableOrders: {},
         cart: [],
-        tables: Array.from({ length: 10 }, (_, i) => ({ id: 'T' + (i + 1), status: 'Available', elapsedMin: 0, guest: '', amount: 0 })),
+        tables: Array.from({ length: 10 }, (_, i) => ({ id: 'T' + (i + 1), status: 'Available', elapsedMin: 0, occupiedSince: 0, guest: '', amount: 0 })),
         orders: [],
-        menu: [],
-        customers: [],
+        menu: DEFAULT_MS_CAFE_MENU.map(m => ({ ...m })),
         staff: [],
         settings: {
           cafeName: 'MS CAFE & RESTAURANT',
           sinceYear: '2024',
-          phone: '',
-          address: '',
-          gstin: '',
-          taxPercent: 0,
-          paperWidth: '80mm',
+          paperWidth: '58mm',
+          printerType: '58mm Bluetooth Thermal (SC588 / MTP-2)',
           lastBackupLabel: 'Ready'
         }
       };
@@ -395,7 +516,7 @@
         password: s.password || '',
         active: s.active !== false,
         canPos: s.canPos !== false,
-        canReports: !!s.canReports
+        canReports: s.canReports !== false
       };
     }
 
@@ -418,14 +539,17 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           const base = createInitialState();
+          const useFreshMenu = (Number(parsed.version) || 0) < STATE_VERSION || !Array.isArray(parsed.menu) || parsed.menu.length === 0;
           return {
             ...base,
             ...parsed,
             version: STATE_VERSION,
             revision: Number(parsed.revision) || 0,
-            menu: Array.isArray(parsed.menu) ? parsed.menu : [],
+            menu: useFreshMenu ? DEFAULT_MS_CAFE_MENU.map(m => ({ ...m })) : parsed.menu,
             orders: Array.isArray(parsed.orders) ? deduplicateOrdersList(parsed.orders) : [],
             staff: Array.isArray(parsed.staff) ? parsed.staff.map(normalizeStaffRecord) : [],
+            customCategories: Array.isArray(parsed.customCategories) ? parsed.customCategories : [],
+            tables: Array.isArray(parsed.tables) && parsed.tables.length > 0 ? parsed.tables : base.tables,
             settings: { ...base.settings, ...(parsed.settings || {}), cafeName: 'MS CAFE & RESTAURANT' }
           };
         }
@@ -479,6 +603,11 @@
       return !!(member && member.active !== false && member[item.permKey]);
     }
 
+    function getAllCategories() {
+      const extra = Array.isArray(state.customCategories) ? state.customCategories : [];
+      return [...CATEGORIES, ...extra];
+    }
+
     function getTableOccupiedMinutes(t) {
       if (!t || t.status !== 'Occupied' || !t.occupiedSince) return 0;
       return Math.max(0, Math.floor((Date.now() - Number(t.occupiedSince)) / 60000));
@@ -490,11 +619,8 @@
       if (state.cart.length > 0) {
         const subtotal = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
         state.tableOrders[state.posTableId] = {
-          orderId: (state.tableOrders[state.posTableId] && state.tableOrders[state.posTableId].orderId) || ('#' + (state.orders.length + 1)),
-          customerName: state.posCustomerName,
-          customerPhone: state.posCustomerPhone,
-          paymentMethod: state.posPaymentMethod,
-          items: state.cart.map(i => ({ ...i, sentKotQty: Number(i.sentKotQty) || 0 }))
+          items: state.cart.map(i => ({ ...i, sentKotQty: Number(i.sentKotQty) || 0 })),
+          amount: subtotal
         };
         if (tbl) {
           if (!tbl.occupiedSince) tbl.occupiedSince = Date.now();
@@ -626,6 +752,40 @@
 
     function printActiveReceiptUniversal() {
       triggerDirectPrintFromArea();
+    }
+
+    async function connectUniversalBluetoothPrinter() {
+      if (!navigator.bluetooth) {
+        showToast('Bluetooth Web API not supported — use system print / Android BT app');
+        return;
+      }
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2']
+        });
+        const server = await device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        for (const svc of services) {
+          const chars = await svc.getCharacteristics();
+          for (const ch of chars) {
+            if (ch.properties.write || ch.properties.writeWithoutResponse) {
+              btUniversal.device = device;
+              btUniversal.characteristic = ch;
+              btUniversal.connected = true;
+              btUniversal.name = device.name || '58mm BT Printer';
+              state.settings.paperWidth = '58mm';
+              saveState(false);
+              renderAll();
+              showToast(`58mm Bluetooth connected: ${btUniversal.name}`);
+              return;
+            }
+          }
+        }
+        showToast('58mm BT device paired');
+      } catch (e) {
+        showToast('58mm BT selection cancelled');
+      }
     }
 
     function openPrintKotForOrder(order, kotNo) {
@@ -792,8 +952,6 @@
           amount: total,
           status: 'Completed',
           payment: payMethod,
-          customerName: (state.posCustomerName || '').trim(),
-          customerPhone: (state.posCustomerPhone || '').trim(),
           time: timeNow,
           date: billDate
         };
@@ -805,8 +963,6 @@
           if (tbl) { tbl.status = 'Available'; tbl.elapsedMin = 0; tbl.occupiedSince = 0; tbl.amount = 0; }
         }
         state.cart = [];
-        state.posCustomerPhone = '';
-        state.posCustomerName = '';
         saveState(true);
         renderAll();
 
@@ -878,7 +1034,23 @@
       document.getElementById('auth-staff-picker-wrap').classList.toggle('hidden', role !== 'Staff');
       document.getElementById('auth-hint-text').textContent = role === 'Admin'
         ? 'Admin password: ' + (state.authCredentials.adminPassword || 'admin123')
-        : 'Staff password: ' + (state.authCredentials.staffPassword || 'staff123');
+        : 'Staff password: Individual staff password or ' + (state.authCredentials.staffPassword || 'staff123');
+    }
+
+    function enforceActiveSessionAgainstAdminUpdates() {
+      if (!isPosSessionUnlocked || !state.authSession) return;
+      if (state.authSession.role === 'Staff') {
+        const member = (state.staff || []).find(s => s.name === state.authSession.userName);
+        if (!member || member.active === false) {
+          isPosSessionUnlocked = false;
+          applySessionGateState();
+          openAuthModal();
+          showToast('Staff login updated — please login again');
+        } else {
+          state.authSession.title = member.role || state.authSession.title;
+          if (!canAccessView(state.activeView)) state.activeView = 'dashboard';
+        }
+      }
     }
 
     function submitRoleLogin() {
@@ -907,19 +1079,6 @@
       document.getElementById('auth-modal').classList.add('hidden');
       renderAll();
       showToast(`Logged in as ${state.authSession.userName}`);
-    }
-
-    function enforceActiveSessionAgainstAdminUpdates() {
-      if (!isPosSessionUnlocked || !state.authSession) return;
-      if (state.authSession.role === 'Staff') {
-        const member = (state.staff || []).find(s => s.name === state.authSession.userName);
-        if (!member || member.active === false) {
-          isPosSessionUnlocked = false;
-          applySessionGateState();
-          openAuthModal();
-          showToast('Staff login updated — please login again');
-        }
-      }
     }
 
     async function pushToFirebase(snapshot) {
@@ -1068,7 +1227,7 @@
 
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-6 card-surface p-4 space-y-3">
-            <h2 class="text-base font-bold text-white">Table Status</h2>
+            <h2 class="text-base font-bold text-white">Table Status (${state.tables.length} Tables)</h2>
             <div class="grid grid-cols-5 gap-2">
               ${state.tables.map(t => {
                 const cls = t.status === 'Occupied' ? 'tbl-occupied' : t.status === 'Reserved' ? 'tbl-reserved' : 'tbl-available';
@@ -1174,6 +1333,10 @@
               <h2 class="text-base font-bold text-white">Menu (${filteredMenu.length})</h2>
               <input id="pos-search-input" type="text" value="${posSearchQuery}" oninput="posSearchQuery = this.value; renderAll();" placeholder="Search item..." class="w-full sm:w-64 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
             </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="state.selectedCategory = 'All'; renderAll();" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.selectedCategory === 'All' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">All</button>
+              ${getAllCategories().map(c => `<button onclick="state.selectedCategory = '${c.id}'; renderAll();" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.selectedCategory === c.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${c.label}</button>`).join('')}
+            </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[60vh] overflow-y-auto">
               ${filteredMenu.map(item => `
                 <button onclick="addToCart('${item.id}')" class="card-elevated p-3 text-left hover:border-amber-400 transition">
@@ -1188,14 +1351,38 @@
       `;
     }
 
+    function addTableFromPanel() {
+      if (!isAdminRole()) { showToast('Admin access required'); return; }
+      const inp = document.getElementById('new-table-no');
+      let tId = inp ? inp.value.trim().toUpperCase() : '';
+      if (!tId) {
+        let n = state.tables.length + 1;
+        while (state.tables.some(t => t.id === 'T' + n)) n++;
+        tId = 'T' + n;
+      }
+      if (state.tables.some(t => t.id === tId)) { showToast(`${tId} already exists`); return; }
+      state.tables.push({ id: tId, status: 'Available', elapsedMin: 0, occupiedSince: 0, guest: '', amount: 0 });
+      state.tablesUpdatedAt = Date.now();
+      if (inp) inp.value = '';
+      saveState(true);
+      renderAll();
+      showToast(`Table ${tId} added`);
+    }
+
     function renderTablesView() {
       return `
-        <div class="card-surface p-4 space-y-3">
-          <h2 class="text-base font-bold text-white">Table Management</h2>
+        <div class="card-surface p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <h2 class="text-base font-bold text-white">Table Management (${state.tables.length} Tables)</h2>
+            <div class="flex gap-2">
+              <input id="new-table-no" type="text" placeholder="Table No (e.g. T11)" class="w-36 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+              <button onclick="addTableFromPanel()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold">+ Add Table</button>
+            </div>
+          </div>
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
             ${state.tables.map(t => {
               const cls = t.status === 'Occupied' ? 'tbl-occupied' : t.status === 'Reserved' ? 'tbl-reserved' : 'tbl-available';
-              return `<button onclick="handleDashboardTableClick('${t.id}')" class="${cls} rounded-2xl p-4 text-center"><div class="text-lg font-extrabold">${t.id}</div><div class="text-xs">${t.status}</div></button>`;
+              return `<button onclick="handleDashboardTableClick('${t.id}')" class="${cls} rounded-2xl p-4 text-center"><div class="text-lg font-extrabold">${t.id}</div><div class="text-xs">${t.status}</div>${t.status === 'Occupied' ? `<div class="text-[11px] text-amber-300 mt-1">${getTableOccupiedMinutes(t)} min</div>` : ''}</button>`;
             }).join('')}
           </div>
         </div>
@@ -1220,6 +1407,48 @@
       `;
     }
 
+    function addCategoryAutoSave() {
+      const inp = document.getElementById('new-cat-input');
+      const name = inp ? inp.value.trim() : '';
+      if (!name) { showToast('Enter category name'); return; }
+      if (!getAllCategories().some(c => c.id.toLowerCase() === name.toLowerCase())) {
+        state.customCategories.push({ id: name, label: name, accent: 'from-amber-950/80 to-slate-950' });
+        if (inp) inp.value = '';
+        saveState(true);
+        renderAll();
+        showToast(`Category "${name}" saved`);
+      }
+    }
+
+    function addMenuDishAutoSave() {
+      const cat = document.getElementById('new-dish-cat').value;
+      const name = document.getElementById('new-dish-name').value.trim();
+      const price = Number(document.getElementById('new-dish-price').value);
+      if (!name || !price || price <= 0) { showToast('Enter dish name and price'); return; }
+      state.menu.unshift({ id: 'M' + (state.menu.length + 1).toString().padStart(3, '0'), name, category: cat, price, available: true });
+      saveState(true);
+      renderAll();
+      showToast(`Added ${name} (${formatINR(price)})`);
+    }
+
+    function saveMenuDishRate(id) {
+      const inp = document.getElementById('dish-rate-' + id);
+      const item = state.menu.find(m => m.id === id);
+      if (!inp || !item) return;
+      const val = Number(inp.value);
+      if (!val || val <= 0) return;
+      item.price = val;
+      saveState(true);
+      renderAll();
+      showToast(`Updated ${item.name} to ${formatINR(val)}`);
+    }
+
+    function removeMenuDish(id) {
+      state.menu = state.menu.filter(m => m.id !== id);
+      saveState(true);
+      renderAll();
+    }
+
     function renderMenuView() {
       const mq = (menuSearchQuery || '').trim().toLowerCase();
       const filtered = state.menu.filter(item => {
@@ -1227,17 +1456,49 @@
         if (mq && !(item.name || '').toLowerCase().includes(mq) && !(item.category || '').toLowerCase().includes(mq)) return false;
         return true;
       });
+
       return `
-        <div class="card-surface p-4 space-y-3">
+        <div class="card-surface p-4 space-y-4 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-white">Menu &amp; Price (${filtered.length})</h2>
-            <input id="menu-page-search-input" type="text" value="${menuSearchQuery}" oninput="menuSearchQuery = this.value; renderAll();" placeholder="Search item..." class="w-full sm:w-64 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+            <h2 class="text-base font-bold text-white">Menu &amp; Price (${filtered.length} / ${state.menu.length})</h2>
+            <input id="menu-page-search-input" type="text" value="${menuSearchQuery}" oninput="menuSearchQuery = this.value; renderAll();" placeholder="Search item..." class="w-full sm:w-64 bg-[#090f1c] border border-amber-400/50 rounded-xl px-3 py-1.5 text-white" />
           </div>
-          <div class="overflow-x-auto max-h-[60vh]">
-            <table class="w-full text-left text-xs">
-              <thead><tr class="border-b border-slate-800 text-slate-400"><th class="py-2">Item Name</th><th class="py-2">Category</th><th class="py-2 text-right">Price</th></tr></thead>
+
+          <div class="card-elevated p-3 space-y-2.5">
+            <div class="flex flex-wrap gap-2 items-center">
+              <input id="new-cat-input" type="text" placeholder="New Category Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+              <button onclick="addCategoryAutoSave()" class="px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 font-extrabold">+ Add Category</button>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center pt-2 border-t border-slate-800">
+              <select id="new-dish-cat" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white">
+                ${getAllCategories().map(c => `<option value="${c.id}" ${menuFilterCategory === c.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+              </select>
+              <input id="new-dish-name" type="text" placeholder="Dish Name" class="flex-1 min-w-[180px] bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+              <input id="new-dish-price" type="number" placeholder="Price ₹" class="w-24 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+              <button onclick="addMenuDishAutoSave()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold">+ Add Item</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="menuFilterCategory = 'All'; renderAll();" class="px-2.5 py-1 rounded-lg font-semibold ${menuFilterCategory === 'All' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">All</button>
+            ${getAllCategories().map(c => `<button onclick="menuFilterCategory = '${c.id}'; renderAll();" class="px-2.5 py-1 rounded-lg font-semibold ${menuFilterCategory === c.id ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${c.label}</button>`).join('')}
+          </div>
+
+          <div class="overflow-x-auto max-h-[55vh]">
+            <table class="w-full text-left">
+              <thead><tr class="border-b border-slate-800 text-slate-400"><th class="py-2">Item Name</th><th class="py-2">Category</th><th class="py-2">Price (₹)</th><th class="py-2 text-right">Action</th></tr></thead>
               <tbody class="divide-y divide-slate-800/70">
-                ${filtered.map(m => `<tr><td class="py-2 font-bold text-white">${m.name}</td><td class="py-2 text-amber-300">${m.category}</td><td class="py-2 text-right font-extrabold text-emerald-400">${formatINR(m.price)}</td></tr>`).join('')}
+                ${filtered.map(m => `
+                  <tr>
+                    <td class="py-2 font-bold text-white">${m.name}</td>
+                    <td class="py-2 text-amber-300">${m.category}</td>
+                    <td class="py-2"><input id="dish-rate-${m.id}" type="number" value="${m.price}" class="w-20 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-emerald-300 font-bold" /></td>
+                    <td class="py-2 text-right space-x-1">
+                      <button onclick="saveMenuDishRate('${m.id}')" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold">Save</button>
+                      <button onclick="removeMenuDish('${m.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 font-bold">Remove</button>
+                    </td>
+                  </tr>
+                `).join('')}
               </tbody>
             </table>
           </div>
@@ -1310,43 +1571,38 @@
       `;
     }
 
-    function renderStaffView() {
-      const admin = isAdminRole();
-      return `
-        <div class="card-surface p-4 space-y-4 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-white">Staff &amp; Access</h2>
-            ${admin ? `
-              <div class="flex gap-2">
-                <input id="stf-name" type="text" placeholder="Staff Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
-                <input id="stf-role" type="text" placeholder="Role" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
-                <button onclick="addStaffMember()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold">+ Add</button>
-              </div>
-            ` : ''}
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            ${state.staff.map(s => `
-              <div class="card-elevated p-3 space-y-2">
-                <div class="font-bold text-white">${s.name} <span class="text-amber-300">(${s.role})</span></div>
-                ${admin ? `<button onclick="toggleStaffActive('${s.id}')" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-bold">${s.active ? 'Block' : 'Allow'}</button>` : ''}
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function addStaffMember() {
+    function addStaffAutoSave() {
       if (!isAdminRole()) return;
       const name = document.getElementById('stf-name').value.trim();
       const role = document.getElementById('stf-role').value.trim() || 'Staff';
-      if (!name) return;
-      state.staff.push(normalizeStaffRecord({ id: 'S-' + Date.now().toString().slice(-4), name, role, active: true, canPos: true, canReports: true }));
+      const password = document.getElementById('stf-pass').value.trim();
+      if (!name) { showToast('Enter staff name'); return; }
+      state.staff.push(normalizeStaffRecord({
+        id: 'S-' + Date.now().toString().slice(-4),
+        name,
+        role,
+        password,
+        active: true,
+        canPos: true,
+        canReports: true
+      }));
       saveState(true);
       renderAll();
+      showToast(`Saved ${name} (${role}) — 1s synced`);
     }
 
-    function toggleStaffActive(id) {
+    function updateStaffRowAutoSave(id) {
+      if (!isAdminRole()) return;
+      const member = state.staff.find(x => x.id === id);
+      if (!member) return;
+      const pInp = document.getElementById('stf-row-pass-' + id);
+      if (pInp) member.password = pInp.value.trim();
+      saveState(true);
+      renderAll();
+      showToast(`Updated ${member.name}`);
+    }
+
+    function toggleStaffActiveAutoSave(id) {
       if (!isAdminRole()) return;
       const m = state.staff.find(x => x.id === id);
       if (!m) return;
@@ -1355,18 +1611,79 @@
       renderAll();
     }
 
+    function removeStaffRow(id) {
+      if (!isAdminRole()) return;
+      state.staff = state.staff.filter(x => x.id !== id);
+      saveState(true);
+      renderAll();
+    }
+
+    function renderStaffView() {
+      const admin = isAdminRole();
+      return `
+        <div class="card-surface p-4 space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-white">Staff &amp; Access (Name + Role + Password)</h2>
+            ${admin ? `
+              <div class="flex flex-wrap gap-2">
+                <input id="stf-name" type="text" placeholder="Staff Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+                <input id="stf-role" type="text" placeholder="Role (e.g. Cashier)" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+                <input id="stf-pass" type="text" placeholder="Password" class="w-32 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+                <button onclick="addStaffAutoSave()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold">+ Add &amp; Save</button>
+              </div>
+            ` : ''}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${state.staff.map(s => `
+              <div class="card-elevated p-3.5 space-y-2.5">
+                <div class="flex justify-between items-center">
+                  <div>
+                    <div class="font-bold text-white text-sm">${s.name}</div>
+                    <div class="text-amber-300 font-semibold">${s.role}</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded font-bold ${s.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">${s.active ? 'Active' : 'Blocked'}</span>
+                </div>
+                ${admin ? `
+                  <div class="flex gap-1.5">
+                    <input id="stf-row-pass-${s.id}" type="text" value="${s.password || ''}" placeholder="Password" class="flex-1 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white" />
+                    <button onclick="updateStaffRowAutoSave('${s.id}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold">Save Pass</button>
+                  </div>
+                  <div class="flex justify-between pt-2 border-t border-slate-800">
+                    <button onclick="toggleStaffActiveAutoSave('${s.id}')" class="text-amber-300 font-bold">${s.active ? 'Block' : 'Allow'}</button>
+                    <button onclick="removeStaffRow('${s.id}')" class="text-rose-300 font-bold">Delete</button>
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function renderSettingsView() {
       return `
-        <div class="card-surface p-4 sm:p-6 space-y-4 max-w-xl text-xs">
-          <h2 class="text-base font-bold text-white">Settings</h2>
-          <div>
-            <label class="text-slate-400 block mb-1">Paper Width</label>
-            <select id="set-paper" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
-              <option value="80mm" ${state.settings.paperWidth === '80mm' ? 'selected' : ''}>80mm</option>
-              <option value="58mm" ${state.settings.paperWidth === '58mm' ? 'selected' : ''}>58mm</option>
-            </select>
+        <div class="card-surface p-4 sm:p-6 space-y-4 max-w-2xl text-xs">
+          <h2 class="text-base font-bold text-white">Settings &amp; 58mm Thermal Bluetooth Printer</h2>
+          <div class="card-elevated p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-amber-300">58mm Thermal Printer Bluetooth Settings</div>
+                <div class="text-slate-400 mt-0.5">Status: ${btUniversal.connected ? 'Connected (' + btUniversal.name + ')' : 'Ready for 58mm BT / Print'}</div>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="connectUniversalBluetoothPrinter()" class="px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 font-extrabold">Pair 58mm BT</button>
+                <button type="button" onclick="state.orders[0] ? openPrintBillForOrder(state.orders[0]) : openPrintKotForOrder({ id: 'TEST', type: 'Dine In', table: 'T1', items: 'Chicken Biryani (Half) x1', amount: 90, time: 'Now' }, 'KOT-TEST')" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold">Test Print</button>
+              </div>
+            </div>
+            <div>
+              <label class="text-slate-400 block mb-1">Paper Width</label>
+              <select id="set-paper" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+                <option value="58mm" ${state.settings.paperWidth === '58mm' ? 'selected' : ''}>58mm Thermal Receipt</option>
+                <option value="80mm" ${state.settings.paperWidth === '80mm' ? 'selected' : ''}>80mm Thermal Receipt</option>
+              </select>
+            </div>
           </div>
-          <button onclick="state.settings.paperWidth = document.getElementById('set-paper').value; saveState(false); renderAll(); showToast('Saved');" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold">Save</button>
+          <button onclick="state.settings.paperWidth = document.getElementById('set-paper').value; saveState(true); renderAll(); showToast('Settings saved');" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold">Save Settings</button>
         </div>
       `;
     }
