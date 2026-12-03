@@ -2293,8 +2293,7 @@
         ['Date', 'Order #', 'Type', 'Table', 'Customer', 'Phone', 'Payment', 'Items', 'Time', 'Amount', 'Status'],
         ...rep.orders.map(o => [o.date || rep.fromD, o.id, o.type, o.table, o.customerName || '', o.customerPhone || '', o.payment, o.items, o.time, o.amount, o.status])
       ];
-      const csvContent = rows.map(r => r.map(csvEscape).join(',')).join('
-');
+      const csvContent = rows.map(r => r.map(csvEscape).join(',')).join('\n');
       const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
