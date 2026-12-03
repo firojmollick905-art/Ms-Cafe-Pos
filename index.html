@@ -235,9 +235,7 @@
           <button type="button" onclick="togglePaperWidth()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200">
             Paper: <span id="modal-paper-label">58mm</span>
           </button>
-          <button type="button" onclick="connectUniversalBluetoothPrinter()" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-xs font-bold text-sky-300">
-            58mm BT Pair
-          </button>
+
         </div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="closePrintModal()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">Close</button>
@@ -1421,7 +1419,6 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-amber-300">KOT: ${totalKotPrints}</span>
-                  <button type="button" onclick="connectUniversalBluetoothPrinter()" class="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-[11px] font-bold text-sky-300" title="Pair 58mm Bluetooth Printer">${btUniversal.connected ? '58mm BT ✓' : '58mm BT'}</button>
                   <button onclick="clearCart()" class="text-xs text-rose-400 hover:underline">Clear</button>
                 </div>
               </div>
@@ -1681,9 +1678,8 @@
       kotOrderObj._kotNo = kotNo;
       saveState(true);
       renderAll();
-      openPrintKotForOrder(kotOrderObj, kotNo);
-      showToast(`KOT ${kotNo} printed for ${unsentLines.length} new item(s)`);
-      setTimeout(() => { printActiveReceiptUniversal(); }, 150);
+      showToast(`KOT ${kotNo} sent for ${unsentLines.length} new item(s)`);
+      openPrintKotForOrder(kotOrderObj, kotNo, { silentDirect: true });
     }
 
     function submitPosOrder(initialStatus = 'Completed', opts = {}) {
@@ -1777,8 +1773,7 @@
           showToast(`Today Bill ${orderId} saved (${formatINR(total)} • ${payMethod})${stockNote}`);
         } else {
           showToast(`Today Bill ${orderId} settled (${formatINR(total)})${stockNote}`);
-          openPrintBillForOrder(newOrder);
-          setTimeout(() => { printActiveReceiptUniversal(); }, 150);
+          openPrintBillForOrder(newOrder, { silentDirect: true });
         }
       } finally {
         setTimeout(() => { _isSubmittingPosOrder = false; }, 600);
@@ -1849,9 +1844,8 @@
       const kotNo = recordKotPrint(ord);
       saveState(true);
       renderAll();
-      openPrintKotForOrder(ord, kotNo);
       showToast(`Reprinted ${kotNo}`);
-      setTimeout(() => { printActiveReceiptUniversal(); }, 150);
+      openPrintKotForOrder(ord, kotNo, { silentDirect: true });
     }
 
     function cycleOrderStatus(orderId) {
@@ -2722,15 +2716,95 @@
       saveState(true); renderAll(); showToast('Settings saved');
     }
 
+    function buildEscPosReceiptBytes(order, mode, kotNo) {
+      const encoder = new TextEncoder();
+      const lines = parseOrderItemLines(order);
+      const cafe = (state.settings && state.settings.cafeName) || 'MS CAFE & RESTAURANT';
+      const sep = '--------------------------------\n';
+      let out = '\x1B\x40'; // Init ESC/POS
+      out += '\x1B\x61\x01'; // Center
+      out += '\x1B\x45\x01' + cafe + '\x1B\x45\x00\n';
+      if (mode === 'KOT') {
+        out += 'KITCHEN ORDER TICKET\n';
+        out += sep;
+        out += '\x1B\x61\x00'; // Left
+        out += `Token: ${kotNo || 'KOT'}   Order: ${order.id || ''}\n`;
+        out += `${order.type || ''} ${order.table && order.table !== '-' ? '| ' + order.table : ''}   ${order.time || ''}\n`;
+        out += sep;
+        lines.forEach(it => {
+          out += `${it.name}  x${it.qty}\n`;
+        });
+        out += sep;
+      } else {
+        out += 'TAX INVOICE / RECEIPT\n';
+        out += sep;
+        out += '\x1B\x61\x00';
+        out += `Bill: ${order.id || ''}   Date: ${order.date || getTodayLocalDateString()}\n`;
+        out += `Time: ${order.time || ''}   Pay: ${order.payment || 'Cash'}\n`;
+        if (order.table && order.table !== '-') out += `Table: ${order.table}\n`;
+        out += sep;
+        lines.forEach(it => {
+          const amt = it.amount > 0 ? it.amount : (Number(it.rate || 0) * Number(it.qty || 1));
+          out += `${it.name}\n`;
+          out += `  ${it.qty} x Rs.${it.rate || 0} = Rs.${amt}\n`;
+        });
+        out += sep;
+        out += '\x1B\x45\x01' + `GRAND TOTAL: Rs.${Math.round(Number(order.amount) || 0)}` + '\x1B\x45\x00\n';
+        out += sep;
+        out += '\x1B\x61\x01Thank You! Please Visit Again\n';
+      }
+      const feeds = Math.max(2, Math.min(8, Number(state.settings.feedLines) || 3));
+      out += '\n'.repeat(feeds);
+      return encoder.encode(out);
+    }
+
+    async function sendBytesToBluetoothPrinter(bytes) {
+      if (!btUniversal.connected || !btUniversal.characteristic) return false;
+      try {
+        if (btUniversal.device && btUniversal.device.gatt && !btUniversal.device.gatt.connected) {
+          const server = await btUniversal.device.gatt.connect();
+          const services = await server.getPrimaryServices();
+          for (const svc of services) {
+            const chars = await svc.getCharacteristics();
+            for (const ch of chars) {
+              if (ch.properties.write || ch.properties.writeWithoutResponse) {
+                btUniversal.characteristic = ch;
+                break;
+              }
+            }
+          }
+        }
+        const chunkSize = 100;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const chunk = bytes.slice(i, i + chunkSize);
+          if (btUniversal.characteristic.properties.writeWithoutResponse) {
+            await btUniversal.characteristic.writeValueWithoutResponse(chunk);
+          } else {
+            await btUniversal.characteristic.writeValue(chunk);
+          }
+        }
+        return true;
+      } catch (e) {
+        btUniversal.connected = false;
+        return false;
+      }
+    }
+
     async function connectUniversalBluetoothPrinter() {
       if (!navigator.bluetooth) {
-        showToast('Web Bluetooth not available here — 58mm thermal print dialog ready');
+        showToast('Web Bluetooth not supported in this browser — use Chrome/Edge or Android BT');
         return;
       }
       try {
         const device = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
-          optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2']
+          optionalServices: [
+            '000018f0-0000-1000-8000-00805f9b34fb',
+            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+            'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+            '0000ff00-0000-1000-8000-00805f9b34fb',
+            '0000fee7-0000-1000-8000-00805f9b34fb'
+          ]
         });
         const server = await device.gatt.connect();
         const services = await server.getPrimaryServices();
@@ -2743,9 +2817,10 @@
               btUniversal.connected = true;
               btUniversal.name = device.name || '58mm BT Printer';
               state.settings.paperWidth = '58mm';
+              state.settings.btPrinterName = btUniversal.name;
               saveState(false);
               renderAll();
-              showToast(`58mm BT Connected: ${btUniversal.name}`);
+              showToast(`58mm Bluetooth Connected: ${btUniversal.name}`);
               return;
             }
           }
@@ -2903,8 +2978,16 @@
       });
     }
 
-    function printActiveReceiptUniversal() {
+    async function printActiveReceiptUniversal() {
       if (isPrintingNow) return;
+      if (lastPrintedOrder && btUniversal.connected && btUniversal.characteristic) {
+        const bytes = buildEscPosReceiptBytes(lastPrintedOrder, activePrintMode, lastPrintedOrder._kotNo);
+        const sentBt = await sendBytesToBluetoothPrinter(bytes);
+        if (sentBt) {
+          showToast(`${activePrintMode === 'KOT' ? 'KOT' : 'Bill'} printed directly on ${btUniversal.name}`);
+          return;
+        }
+      }
       const sheet = document.getElementById('direct-print-sheet');
       const area = document.getElementById('thermal-print-area');
       if (!sheet || !area) return;
@@ -2920,7 +3003,7 @@
       }
     }
 
-    function openPrintKotForOrder(order, kotNo) {
+    function openPrintKotForOrder(order, kotNo, opts = {}) {
       activePrintMode = 'KOT';
       lastPrintedOrder = { ...order, _kotNo: kotNo };
       const area = document.getElementById('thermal-print-area');
@@ -2952,12 +3035,17 @@
           ${parsedLines.map(it => `<div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:2px;"><span style="word-break:break-word;padding-right:4px;">${it.name}</span><span>${it.qty}</span></div>`).join('')}
         </div>
       `;
-      document.getElementById('print-modal').classList.remove('hidden');
+      if (opts && opts.silentDirect) {
+        document.getElementById('print-modal').classList.add('hidden');
+        printActiveReceiptUniversal();
+      } else {
+        document.getElementById('print-modal').classList.remove('hidden');
+      }
     }
 
-    function openPrintBillForOrderById(orderId) { const ord = state.orders.find(o => o.id === orderId) || state.orders[0]; if (ord) openPrintBillForOrder(ord); }
+    function openPrintBillForOrderById(orderId) { const ord = state.orders.find(o => o.id === orderId) || state.orders[0]; if (ord) openPrintBillForOrder(ord, { silentDirect: true }); }
 
-    function openPrintBillForOrder(order) {
+    function openPrintBillForOrder(order, opts = {}) {
       activePrintMode = 'BILL';
       lastPrintedOrder = order;
       const area = document.getElementById('thermal-print-area');
@@ -3020,7 +3108,12 @@
           <div style="font-weight:700;">Thank You for Dining With Us!</div>
         </div>
       `;
-      document.getElementById('print-modal').classList.remove('hidden');
+      if (opts && opts.silentDirect) {
+        document.getElementById('print-modal').classList.add('hidden');
+        printActiveReceiptUniversal();
+      } else {
+        document.getElementById('print-modal').classList.remove('hidden');
+      }
     }
 
     function closePrintModal() { document.getElementById('print-modal').classList.add('hidden'); }
