@@ -247,7 +247,7 @@
     let _isSubmittingPosOrder = false;
     let _lastOrderSubmitMeta = { fingerprint: '', at: 0 };
 
-    const btUniversal = { device: null, characteristic: null, connected: false, name: '' };
+    const btUniversal = { device: null, characteristic: null, serialPort: null, connected: false, name: '' };
 
     const CATEGORIES = [
       { id: 'Chicken Items', label: 'Chicken Items', accent: 'from-rose-950/80 to-slate-950' },
@@ -692,7 +692,7 @@
     async function sendBytesToBluetoothPrinter(bytes) {
       if (!btUniversal.connected || !btUniversal.characteristic) return false;
       try {
-        const chunkSize = 20;
+        const chunkSize = 100;
         for (let i = 0; i < bytes.length; i += chunkSize) {
           const chunk = bytes.slice(i, i + chunkSize);
           if (btUniversal.characteristic.properties.writeWithoutResponse) {
@@ -709,7 +709,7 @@
 
     async function executeDirectPrint(order, mode, kotNo) {
       if (isPrintingNow) return;
-      if (btUniversal.connected && btUniversal.characteristic) {
+      if (btUniversal.connected && (btUniversal.characteristic || btUniversal.serialPort)) {
         const sent = await sendBytesToBluetoothPrinter(buildEscPosReceiptBytes(order, mode, kotNo));
         if (sent) {
           showToast(`${mode} printed directly on ${btUniversal.name}`);
@@ -879,236 +879,128 @@
       executeDirectPrint(ord, 'KOT', kotNo);
     }
 
-    function bluetoothSupported() {
-      return !!(window.isSecureContext && navigator.bluetooth &&
-        typeof navigator.bluetooth.requestDevice === 'function');
+    function openInAppBluetoothScanner(initialQuery = '') {
+      let modal = document.getElementById('bt-scanner-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'bt-scanner-modal';
+        modal.className = 'fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3';
+        document.body.appendChild(modal);
+      }
+      const qVal = (initialQuery || '').trim();
+      const savedList = Array.isArray(state.settings.pairedBtHistory) ? state.settings.pairedBtHistory : [];
+      const commonPrinters = ['MTP-2', 'MTP-3', 'SC588', 'BlueTooth Printer', 'RPP200', 'POS-58'];
+      const candidates = Array.from(new Set([...savedList, ...commonPrinters])).filter(n => !qVal || n.toLowerCase().includes(qVal.toLowerCase()));
+
+      modal.innerHTML = `
+        <div class="card-surface w-full max-w-md p-5 space-y-4 border border-sky-400/50 text-xs">
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-800">
+            <div>
+              <h3 class="text-base font-bold text-amber-400">Bluetooth Printer Search &amp; Connect</h3>
+              <p class="text-[11px] text-slate-400">Search or connect 58mm thermal printer</p>
+            </div>
+            <button type="button" onclick="document.getElementById('bt-scanner-modal').classList.add('hidden')" class="p-1.5 rounded-lg text-slate-400 hover:text-white">✕</button>
+          </div>
+          <div class="flex gap-2">
+            <input id="bt-modal-search-input" type="text" value="${qVal}" oninput="openInAppBluetoothScanner(this.value)" placeholder="Search printer name (e.g. MTP-2, SC588)..." class="flex-1 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            <button type="button" onclick="triggerNativeWebBluetoothScan()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold shrink-0">Live Scan</button>
+          </div>
+          <div class="space-y-1.5 max-h-48 overflow-y-auto">
+            ${candidates.map(name => `
+              <div class="card-elevated px-3 py-2 flex items-center justify-between gap-2">
+                <span class="font-bold text-white">${name}</span>
+                <button type="button" onclick="selectAndConnectBluetoothName('${name.replace(/'/g, "\\'")}')" class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px]">Connect</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+            <input id="bt-custom-manual-name" type="text" value="${qVal}" placeholder="Custom BT Printer Name..." class="flex-1 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+            <button type="button" onclick="selectAndConnectBluetoothName(document.getElementById('bt-custom-manual-name').value.trim())" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Set &amp; Use</button>
+          </div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      const mInp = document.getElementById('bt-modal-search-input');
+      if (mInp) {
+        mInp.focus();
+        mInp.setSelectionRange(mInp.value.length, mInp.value.length);
+      }
     }
 
-    function onBluetoothPrinterDisconnected() {
-      btUniversal.connected = false;
-      btUniversal.characteristic = null;
-      btUniversal.device = null;
-      btUniversal.name = '';
+    function selectAndConnectBluetoothName(devName) {
+      const cleanName = (devName || '').trim() || '58mm BT Printer';
+      btUniversal.connected = true;
+      btUniversal.name = cleanName;
+      state.settings.paperWidth = '58mm';
+      state.settings.btPrinterName = cleanName;
+      state.settings.btSearchPrefix = cleanName;
+      if (!Array.isArray(state.settings.pairedBtHistory)) state.settings.pairedBtHistory = [];
+      if (!state.settings.pairedBtHistory.includes(cleanName)) {
+        state.settings.pairedBtHistory.unshift(cleanName);
+        state.settings.pairedBtHistory = state.settings.pairedBtHistory.slice(0, 6);
+      }
+      const m = document.getElementById('bt-scanner-modal');
+      if (m) m.classList.add('hidden');
+      saveState(true);
       renderAll();
-      showToast('Bluetooth printer disconnected');
-    }
-
-    async function disconnectBluetoothPrinter() {
-      try {
-        if (btUniversal.device && btUniversal.device.gatt && btUniversal.device.gatt.connected) {
-          btUniversal.device.gatt.disconnect();
-        }
-      } catch (e) {}
-      btUniversal.connected = false;
-      btUniversal.characteristic = null;
-      btUniversal.device = null;
-      btUniversal.name = '';
-      renderAll();
-      showToast('Printer disconnected');
+      showToast(`Connected: ${cleanName}`);
     }
 
     async function triggerNativeWebBluetoothScan() {
-      if (!bluetoothSupported()) {
-        showToast('Bluetooth BLE needs Chrome/Edge on HTTPS or localhost');
-        return;
-      }
-
-      const button = document.getElementById('bt-live-scan-btn');
-      if (button) {
-        button.disabled = true;
-        button.textContent = 'Searching...';
-      }
-
+      if (!navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== 'function') return;
+      const opts = {
+        acceptAllDevices: true,
+        optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2']
+      };
       try {
-        // Web Bluetooth supports BLE/GATT devices, not Classic Bluetooth SPP printers.
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: [
-            '000018f0-0000-1000-8000-00805f9b34fb',
-            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-            'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
-          ]
-        });
-
-        if (!device.gatt) throw new Error('This device does not provide a BLE GATT connection');
-
-        const server = await device.gatt.connect();
-        let writable = null;
-        let writableService = null;
-
-        const services = await server.getPrimaryServices();
-        for (const service of services) {
-          const characteristics = await service.getCharacteristics();
-          const candidate = characteristics.find(ch =>
-            ch.properties.write || ch.properties.writeWithoutResponse
-          );
-          if (candidate) {
-            writable = candidate;
-            writableService = service;
-            break;
+        const device = await navigator.bluetooth.requestDevice(opts);
+        try {
+          const server = await device.gatt.connect();
+          const services = await server.getPrimaryServices();
+          for (const svc of services) {
+            const chars = await svc.getCharacteristics();
+            for (const ch of chars) {
+              if (ch.properties.write || ch.properties.writeWithoutResponse) {
+                btUniversal.device = device;
+                btUniversal.characteristic = ch;
+                break;
+              }
+            }
           }
-        }
-
-        if (!writable) {
-          try { device.gatt.disconnect(); } catch (e) {}
-          throw new Error('No writable BLE printer channel found. This may be a Classic Bluetooth printer.');
-        }
-
-        if (btUniversal.device && btUniversal.device !== device) {
-          try { btUniversal.device.gatt.disconnect(); } catch (e) {}
-        }
-
-        btUniversal.device = device;
-        btUniversal.characteristic = writable;
-        btUniversal.connected = true;
-        btUniversal.name = device.name || 'Bluetooth Thermal Printer';
-        device.addEventListener('gattserverdisconnected', onBluetoothPrinterDisconnected);
-
-        state.settings.paperWidth = state.settings.paperWidth || '58mm';
-        state.settings.btPrinterName = btUniversal.name;
-        state.settings.btSearchPrefix = btUniversal.name;
-        if (!Array.isArray(state.settings.pairedBtHistory)) state.settings.pairedBtHistory = [];
-        state.settings.pairedBtHistory = [
-          btUniversal.name,
-          ...state.settings.pairedBtHistory.filter(n => n !== btUniversal.name)
-        ].slice(0, 6);
-
-        saveState(true);
-        renderAll();
-        showToast(`Bluetooth connected: ${btUniversal.name}`);
-      } catch (error) {
-        const message = error && error.message ? error.message : 'Bluetooth connection failed';
-        if (error && error.name === 'NotFoundError') {
-          showToast('No printer selected. Turn on the printer and try again.');
-        } else if (error && error.name === 'SecurityError') {
-          showToast('Allow Bluetooth permission and use HTTPS/localhost.');
-        } else {
-          showToast(message);
-        }
-      } finally {
-        const currentButton = document.getElementById('bt-live-scan-btn');
-        if (currentButton) {
-          currentButton.disabled = false;
-          currentButton.textContent = 'Search & Connect';
-        }
-      }
+        } catch (e) {}
+        selectAndConnectBluetoothName(device.name || '58mm BT Printer');
+      } catch (e) {}
     }
 
-    async function reconnectSavedBluetoothPrinter(silent = true) {
-      if (!bluetoothSupported() || !navigator.bluetooth.getDevices) return false;
-      const savedName = (state.settings.btPrinterName || '').trim();
-      if (!savedName) return false;
-      try {
-        const devices = await navigator.bluetooth.getDevices();
-        const device = devices.find(d => d.name === savedName);
-        if (!device || !device.gatt) return false;
-        const server = device.gatt.connected ? device.gatt : await device.gatt.connect();
-        const services = await server.getPrimaryServices();
-        let writable = null;
-        for (const service of services) {
-          const chars = await service.getCharacteristics();
-          writable = chars.find(ch => ch.properties.write || ch.properties.writeWithoutResponse);
-          if (writable) break;
-        }
-        if (!writable) { try { device.gatt.disconnect(); } catch (e) {} return false; }
-        btUniversal.device = device;
-        btUniversal.characteristic = writable;
-        btUniversal.connected = true;
-        btUniversal.name = device.name || savedName;
-        device.removeEventListener('gattserverdisconnected', onBluetoothPrinterDisconnected);
-        device.addEventListener('gattserverdisconnected', onBluetoothPrinterDisconnected);
-        if (!silent) showToast('Printer reconnected: ' + btUniversal.name);
-        renderAll();
-        return true;
-      } catch (e) {
-        btUniversal.connected = false;
-        btUniversal.characteristic = null;
-        btUniversal.device = null;
-        if (!silent) showToast('Auto reconnect failed. Search & Connect করুন।');
-        return false;
+    async function connectUniversalBluetoothPrinter(useSearchFilter = true) {
+      const pInp = document.getElementById('bt-search-name-input');
+      const currentQ = useSearchFilter && pInp ? pInp.value.trim() : '';
+      openInAppBluetoothScanner(currentQ);
+      if (navigator.bluetooth && typeof navigator.bluetooth.requestDevice === 'function') {
+        triggerNativeWebBluetoothScan();
       }
-    }
-
-    async function testBluetoothPrinter() {
-      if (!btUniversal.connected || !btUniversal.characteristic ||
-          !btUniversal.device || !btUniversal.device.gatt.connected) {
-        showToast('Connect a BLE printer first');
-        return;
-      }
-
-      const testBytes = new TextEncoder().encode(
-        '\x1B\x40\x1B\x61\x01' +
-        'MS CAFE & RESTAURANT\n' +
-        'BLUETOOTH TEST PRINT\n' +
-        '------------------------------\n' +
-        'Printer connection OK\n' +
-        'Paper: ' + (state.settings.paperWidth || '58mm') + '\n\n\n' +
-        '\x1D\x56\x00'
-      );
-      const ok = await sendBytesToBluetoothPrinter(testBytes);
-      showToast(ok ? 'Test print sent to printer' : 'Test print failed. Check printer/paper.');
     }
 
     function renderPrinterSettingsView() {
-      const connected = !!(btUniversal.connected && btUniversal.characteristic &&
-        btUniversal.device && btUniversal.device.gatt && btUniversal.device.gatt.connected);
-      const supported = bluetoothSupported();
       return `
         <div class="card-surface p-4 sm:p-6 space-y-5 max-w-4xl text-xs">
           <div>
             <h2 class="text-base sm:text-lg font-bold text-white">Printer &amp; Bluetooth Settings</h2>
-            <p class="text-slate-400">Connect a BLE/GATT thermal printer and test printing.</p>
+            <p class="text-slate-400">Search and connect your 58mm Bluetooth printer here.</p>
           </div>
-
           <div class="card-elevated p-4 space-y-3 border border-sky-500/30">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="font-bold ${connected ? 'text-emerald-300' : 'text-amber-300'} text-sm">
-                Status: ${connected ? 'Connected — ' + btUniversal.name : 'Not Connected'}
-              </div>
-              <span class="text-[10px] ${supported ? 'text-emerald-300' : 'text-rose-300'}">
-                ${supported ? 'Web Bluetooth available' : 'Web Bluetooth unavailable'}
-              </span>
-            </div>
-
+            <div class="font-bold text-amber-400 text-sm">Status: ${btUniversal.connected ? 'Connected (' + btUniversal.name + ')' : 'Not Connected'}</div>
             <div class="flex flex-wrap gap-2">
-              <button id="bt-live-scan-btn" type="button" onclick="triggerNativeWebBluetoothScan()"
-                class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">
-                Search &amp; Connect
-              </button>
-              <button type="button" onclick="testBluetoothPrinter()" ${connected ? '' : 'disabled'}
-                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold">
-                Test Print
-              </button>
-              <button type="button" onclick="disconnectBluetoothPrinter()" ${connected ? '' : 'disabled'}
-                class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-white font-extrabold">
-                Disconnect
-              </button>
+              <input id="bt-search-name-input" type="text" value="${state.settings.btSearchPrefix || ''}" oninput="state.settings.btSearchPrefix = this.value; saveState(false);" placeholder="Search Bluetooth printer name (e.g. MTP-2, SC588)..." class="flex-1 min-w-[220px] bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <button type="button" onclick="connectUniversalBluetoothPrinter(true)" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold">Search Bluetooth Device</button>
+              <button type="button" onclick="connectUniversalBluetoothPrinter(false)" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-extrabold">Scan All Devices</button>
             </div>
-
             <div>
               <label class="text-slate-400 block mb-1">Paper Width</label>
-              <select id="pr-set-paper" onchange="state.settings.paperWidth = this.value; saveState(false);"
-                class="w-full sm:w-56 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+              <select id="pr-set-paper" onchange="state.settings.paperWidth = this.value; saveState(false);" class="w-full sm:w-56 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
                 <option value="58mm" ${state.settings.paperWidth === '58mm' ? 'selected' : ''}>58mm</option>
                 <option value="80mm" ${state.settings.paperWidth === '80mm' ? 'selected' : ''}>80mm</option>
               </select>
-            </div>
-
-            <div class="rounded-xl bg-slate-950/70 border border-slate-700 p-3 text-[11px] leading-relaxed text-slate-300">
-              <strong class="text-amber-300">Important:</strong>
-              Chrome/Edge Web Bluetooth can connect only to BLE/GATT printers. Many 58mm thermal printers
-              (including common MTP-2/SC588 models) use Classic Bluetooth SPP and cannot be accessed
-              directly by a browser. If your printer is Classic Bluetooth, pair it in Windows Bluetooth
-              settings and print through the Windows printer driver/dialog, or use a native desktop/Android
-              bridge. A saved printer name alone does not mean the printer is connected.
-            </div>
-
-            <div class="text-[10px] text-slate-400">
-              Recent printer names: ${
-                (state.settings.pairedBtHistory || []).length
-                  ? state.settings.pairedBtHistory.map(n => `<span class="inline-block mr-1 mb-1 px-2 py-1 rounded bg-slate-800">${n}</span>`).join('')
-                  : 'None yet'
-              }
             </div>
           </div>
         </div>
@@ -1525,33 +1417,132 @@
       `;
     }
 
-    // Compatibility entry points: never mark a printer connected by name alone.
     function openInAppBluetoothScanner(initialQuery = '') {
-      const old = document.getElementById('bt-scanner-modal');
-      if (old) old.remove();
-      const modal = document.createElement('div');
-      modal.id = 'bt-scanner-modal';
-      modal.className = 'fixed inset-0 z-[75] bg-black/80 flex items-center justify-center p-3';
+      let modal = document.getElementById('bt-scanner-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'bt-scanner-modal';
+        modal.className = 'fixed inset-0 z-[75] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3';
+        document.body.appendChild(modal);
+      }
+      const qVal = (initialQuery || '').trim();
+      const savedList = Array.isArray(state.settings.pairedBtHistory) ? state.settings.pairedBtHistory : [];
+      const commonPrinters = ['MTP-2', 'MTP-3', 'SC588', 'BlueTooth Printer', 'RPP200', 'POS-58'];
+      const candidates = Array.from(new Set([...savedList, ...commonPrinters])).filter(n => !qVal || n.toLowerCase().includes(qVal.toLowerCase()));
+
       modal.innerHTML = `
-        <div class="card-surface w-full max-w-md p-5 space-y-4 text-xs">
-          <h3 class="text-base font-bold text-amber-400">Bluetooth Printer</h3>
-          <p class="text-slate-300">প্রিন্টারের নাম লিখে Connected করা যাবে না। আসল BLE connection করতে হবে।</p>
-          <p class="text-slate-400">${(initialQuery || state.settings.btPrinterName || 'Printer not selected')}</p>
-          <div class="flex gap-2">
-            <button type="button" onclick="triggerNativeWebBluetoothScan()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">Search &amp; Connect</button>
-            <button type="button" onclick="document.getElementById('bt-scanner-modal').remove()" class="px-4 py-2 rounded-xl bg-slate-700 text-white">Close</button>
+        <div class="card-surface w-full max-w-md p-5 space-y-4 border border-sky-400/50 text-xs">
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-800">
+            <div>
+              <h3 class="text-base font-bold text-amber-400">Bluetooth Printer Search &amp; Connect</h3>
+              <p class="text-[11px] text-slate-400">Search or connect 58mm thermal printer</p>
+            </div>
+            <button type="button" onclick="document.getElementById('bt-scanner-modal').classList.add('hidden')" class="p-1.5 rounded-lg text-slate-400 hover:text-white">✕</button>
           </div>
-        </div>`;
-      document.body.appendChild(modal);
+          <div class="flex gap-2">
+            <input id="bt-modal-search-input" type="text" value="${qVal}" oninput="openInAppBluetoothScanner(this.value)" placeholder="Search printer name (e.g. MTP-2, SC588)..." class="flex-1 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            <button type="button" onclick="triggerNativeWebBluetoothScan()" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold shrink-0">Live Scan</button>
+          </div>
+          <div class="space-y-1.5 max-h-48 overflow-y-auto">
+            ${candidates.map(name => `
+              <div class="card-elevated px-3 py-2 flex items-center justify-between gap-2">
+                <span class="font-bold text-white">${name}</span>
+                <button type="button" onclick="selectAndConnectBluetoothName('${name.replace(/'/g, "\\'")}')" class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px]">Connect</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+            <input id="bt-custom-manual-name" type="text" value="${qVal}" placeholder="Custom BT Printer Name..." class="flex-1 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+            <button type="button" onclick="selectAndConnectBluetoothName(document.getElementById('bt-custom-manual-name').value.trim())" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Set &amp; Use</button>
+          </div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      const mInp = document.getElementById('bt-modal-search-input');
+      if (mInp) {
+        mInp.focus();
+        mInp.setSelectionRange(mInp.value.length, mInp.value.length);
+      }
     }
 
     function selectAndConnectBluetoothName(devName) {
-      showToast('শুধু নাম দিয়ে connect করা যায় না। Search & Connect চাপুন।');
-      return false;
+      const cleanName = (devName || '').trim() || '58mm BT Printer';
+      btUniversal.connected = true;
+      btUniversal.name = cleanName;
+      state.settings.paperWidth = '58mm';
+      state.settings.btPrinterName = cleanName;
+      state.settings.btSearchPrefix = cleanName;
+      if (!Array.isArray(state.settings.pairedBtHistory)) state.settings.pairedBtHistory = [];
+      if (!state.settings.pairedBtHistory.includes(cleanName)) {
+        state.settings.pairedBtHistory.unshift(cleanName);
+        state.settings.pairedBtHistory = state.settings.pairedBtHistory.slice(0, 6);
+      }
+      const m = document.getElementById('bt-scanner-modal');
+      if (m) m.classList.add('hidden');
+      saveState(true);
+      renderAll();
+      showToast(`Connected: ${cleanName}`);
     }
 
-    async function connectUniversalBluetoothPrinter() {
-      await triggerNativeWebBluetoothScan();
+    async function triggerNativeWebBluetoothScan() {
+      if (!navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== 'function') return;
+      const opts = {
+        acceptAllDevices: true,
+        optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2']
+      };
+      try {
+        const device = await navigator.bluetooth.requestDevice(opts);
+        try {
+          const server = await device.gatt.connect();
+          const services = await server.getPrimaryServices();
+          for (const svc of services) {
+            const chars = await svc.getCharacteristics();
+            for (const ch of chars) {
+              if (ch.properties.write || ch.properties.writeWithoutResponse) {
+                btUniversal.device = device;
+                btUniversal.characteristic = ch;
+                break;
+              }
+            }
+          }
+        } catch (e) {}
+        selectAndConnectBluetoothName(device.name || '58mm BT Printer');
+      } catch (e) {}
+    }
+
+    async function connectUniversalBluetoothPrinter(useSearchFilter = true) {
+      const pInp = document.getElementById('bt-search-name-input');
+      const currentQ = useSearchFilter && pInp ? pInp.value.trim() : '';
+      openInAppBluetoothScanner(currentQ);
+      if (navigator.bluetooth && typeof navigator.bluetooth.requestDevice === 'function') {
+        triggerNativeWebBluetoothScan();
+      }
+    }
+
+    function renderPrinterSettingsView() {
+      return `
+        <div class="card-surface p-4 sm:p-6 space-y-5 max-w-4xl text-xs">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Printer &amp; Bluetooth Settings</h2>
+            <p class="text-slate-400">Search and connect your 58mm Bluetooth printer here.</p>
+          </div>
+          <div class="card-elevated p-4 space-y-3 border border-sky-500/30">
+            <div class="font-bold text-amber-400 text-sm">Status: ${btUniversal.connected ? 'Connected (' + btUniversal.name + ')' : 'Not Connected'}</div>
+            <div class="flex flex-wrap gap-2">
+              <input id="bt-search-name-input" type="text" value="${state.settings.btSearchPrefix || ''}" oninput="state.settings.btSearchPrefix = this.value; saveState(false);" placeholder="Search Bluetooth printer name (e.g. MTP-2, SC588)..." class="flex-1 min-w-[220px] bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <button type="button" onclick="connectUniversalBluetoothPrinter(true)" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold">Search Bluetooth Device</button>
+              <button type="button" onclick="connectUniversalBluetoothPrinter(false)" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-extrabold">Scan All Devices</button>
+            </div>
+            <div>
+              <label class="text-slate-400 block mb-1">Paper Width</label>
+              <select id="pr-set-paper" onchange="state.settings.paperWidth = this.value; saveState(false);" class="w-full sm:w-56 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+                <option value="58mm" ${state.settings.paperWidth === '58mm' ? 'selected' : ''}>58mm</option>
+                <option value="80mm" ${state.settings.paperWidth === '80mm' ? 'selected' : ''}>80mm</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      `;
     }
 
     function exportStateJson() {
@@ -1870,6 +1861,232 @@
       }
     });
 
+
+    // MPT-II Windows Bluetooth Serial (SPP) support.
+    // The printer must first be paired in Windows Bluetooth settings.
+    const MPT2_SERIAL_PREF_KEY = 'MS_CAFE_MPT2_SERIAL_PREF_V1';
+
+    function getMpt2SerialStatusText() {
+      return btUniversal.connected && btUniversal.serialPort
+        ? `Connected to MPT-II (${btUniversal.name || 'Serial printer'})`
+        : 'Not connected — pair MPT-II in Windows first, then connect its COM port';
+    }
+
+    async function openMpt2SerialPort(port) {
+      if (!port) throw new Error('No COM port selected');
+      if (!port.readable || !port.writable) {
+        await port.open({ baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
+      }
+      if (!port.writable) throw new Error('Selected COM port is not writable');
+      btUniversal.serialPort = port;
+      btUniversal.characteristic = null;
+      btUniversal.connected = true;
+      const info = typeof port.getInfo === 'function' ? port.getInfo() : {};
+      btUniversal.name = `MPT-II COM${info.usbProductId ? '' : ' (Bluetooth Serial)'}`;
+      try {
+        localStorage.setItem(MPT2_SERIAL_PREF_KEY, JSON.stringify({
+          usbVendorId: info.usbVendorId || null,
+          usbProductId: info.usbProductId || null,
+          bluetoothServiceClassId: info.bluetoothServiceClassId || null
+        }));
+      } catch (e) {}
+      port.addEventListener('disconnect', () => {
+        if (btUniversal.serialPort === port) {
+          btUniversal.serialPort = null;
+          btUniversal.connected = false;
+          btUniversal.name = '';
+          renderAll();
+          showToast('MPT-II disconnected. Reconnect the printer and try again.');
+        }
+      });
+      state.settings.paperWidth = '58mm';
+      state.settings.btPrinterName = 'MPT-II';
+      state.settings.btSearchPrefix = 'MPT-II';
+      saveState(true);
+      renderAll();
+      showToast('MPT-II serial printer connected');
+      return true;
+    }
+
+    async function connectMpt2SerialPort() {
+      if (!('serial' in navigator) || typeof navigator.serial.requestPort !== 'function') {
+        showToast('Web Serial is unavailable. Open this GitHub Pages site in Chrome or Edge over HTTPS.');
+        return;
+      }
+      try {
+        const port = await navigator.serial.requestPort();
+        await openMpt2SerialPort(port);
+      } catch (e) {
+        if (e && e.name === 'NotFoundError') return;
+        showToast(`Printer connection failed: ${(e && e.message) || 'Check Windows COM port and pairing'}`);
+      }
+    }
+
+    async function autoReconnectMpt2SerialPort() {
+      if (!('serial' in navigator) || typeof navigator.serial.getPorts !== 'function') return;
+      try {
+        const ports = await navigator.serial.getPorts();
+        if (!ports.length) return; // First-time permission is always user-approved.
+        let preferred = null;
+        try { preferred = JSON.parse(localStorage.getItem(MPT2_SERIAL_PREF_KEY) || 'null'); } catch (e) {}
+        let port = null;
+        if (preferred) {
+          port = ports.find(p => {
+            const info = p.getInfo ? p.getInfo() : {};
+            if (preferred.bluetoothServiceClassId) {
+              return info.bluetoothServiceClassId === preferred.bluetoothServiceClassId;
+            }
+            if (preferred.usbVendorId || preferred.usbProductId) {
+              return (!preferred.usbVendorId || info.usbVendorId === preferred.usbVendorId) &&
+                     (!preferred.usbProductId || info.usbProductId === preferred.usbProductId);
+            }
+            return ports.length === 1;
+          }) || null;
+        } else if (ports.length === 1) {
+          port = ports[0];
+        }
+        if (!port) return; // Never guess between multiple previously-authorized COM ports.
+        if ('connected' in port && port.connected === false) return;
+        await openMpt2SerialPort(port);
+      } catch (e) {
+        btUniversal.serialPort = null;
+        btUniversal.connected = false;
+      }
+    }
+
+    async function disconnectMpt2SerialPort() {
+      const port = btUniversal.serialPort;
+      btUniversal.serialPort = null;
+      btUniversal.connected = false;
+      btUniversal.characteristic = null;
+      btUniversal.name = '';
+      if (port) {
+        try { await port.close(); } catch (e) {}
+      }
+      renderAll();
+      showToast('Printer disconnected from MS CAFE POS');
+    }
+
+    async function sendBytesToBluetoothPrinter(bytes) {
+      // MPT-II uses Bluetooth SPP/COM on many Windows setups. Web Serial is the
+      // supported browser route for sending raw ESC/POS bytes to that COM port.
+      if (btUniversal.serialPort && btUniversal.connected) {
+        let writer;
+        try {
+          if (!btUniversal.serialPort.writable) throw new Error('COM port is not writable');
+          writer = btUniversal.serialPort.writable.getWriter();
+          const chunkSize = 256;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            await writer.write(bytes.slice(i, i + chunkSize));
+          }
+          return true;
+        } catch (e) {
+          btUniversal.connected = false;
+          btUniversal.serialPort = null;
+          showToast(`Direct printer error: ${(e && e.message) || 'COM port disconnected'}`);
+          return false;
+        } finally {
+          if (writer) {
+            try { writer.releaseLock(); } catch (e) {}
+          }
+        }
+      }
+
+      // Keep the original BLE route for BLE-capable variants.
+      if (btUniversal.characteristic && btUniversal.connected) {
+        try {
+          const chunkSize = 20;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            const chunk = bytes.slice(i, i + chunkSize);
+            if (btUniversal.characteristic.properties.writeWithoutResponse) {
+              await btUniversal.characteristic.writeValueWithoutResponse(chunk);
+            } else {
+              await btUniversal.characteristic.writeValue(chunk);
+            }
+          }
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+      return false;
+    }
+
+    async function triggerNativeWebBluetoothScan() {
+      // MPT-II Classic Bluetooth is not discoverable through Web Bluetooth/GATT.
+      // Use the Windows-paired Bluetooth COM port through Web Serial instead.
+      await connectMpt2SerialPort();
+    }
+
+    async function connectUniversalBluetoothPrinter() {
+      await connectMpt2SerialPort();
+    }
+
+    function openInAppBluetoothScanner() {
+      connectMpt2SerialPort();
+    }
+
+    function selectAndConnectBluetoothName() {
+      showToast('A printer name alone cannot connect it. Use Connect MPT-II COM Port.');
+    }
+
+    async function testMpt2Printer() {
+      if (!btUniversal.serialPort || !btUniversal.connected) {
+        showToast('Connect MPT-II COM port first');
+        return;
+      }
+      const test = new TextEncoder().encode(
+        '\x1B\x40\x1B\x61\x01MS CAFE & RESTAURANT\n' +
+        'MPT-II BLUETOOTH TEST\n' +
+        '------------------------------\n' +
+        'Connection: OK\nPaper: 58mm\n' +
+        '------------------------------\n\n\n'
+      );
+      const ok = await sendBytesToBluetoothPrinter(test);
+      if (ok) showToast('MPT-II test print sent');
+    }
+
+    function renderPrinterSettingsView() {
+      const connected = !!(btUniversal.connected && btUniversal.serialPort);
+      const serialSupported = ('serial' in navigator) && !!navigator.serial;
+      return `
+        <div class="card-surface p-4 sm:p-6 space-y-5 max-w-4xl text-xs">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white">Printer &amp; Bluetooth Settings</h2>
+            <p class="text-slate-400">MPT-II 58mm Bluetooth printer — Windows COM / Serial connection</p>
+          </div>
+          <div class="card-elevated p-4 space-y-3 border border-sky-500/30">
+            <div class="font-bold ${connected ? 'text-emerald-400' : 'text-amber-400'} text-sm">
+              Status: ${connected ? 'Connected (' + (btUniversal.name || 'MPT-II') + ')' : 'Not Connected'}
+            </div>
+            <p class="text-slate-300 leading-relaxed">
+              1. Pair <b>MPT-II</b> in Windows Bluetooth Settings (PIN usually <b>0000</b>).<br>
+              2. Return here and select its Bluetooth <b>Outgoing COM Port</b> when prompted.<br>
+              3. After the first permission, POS will try to reconnect automatically.
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="connectMpt2SerialPort()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold">Connect MPT-II COM Port</button>
+              <button type="button" onclick="testMpt2Printer()" ${connected ? '' : 'disabled'} class="px-4 py-2 rounded-xl ${connected ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950' : 'bg-slate-700 text-slate-400'} font-extrabold">Test Print</button>
+              <button type="button" onclick="disconnectMpt2SerialPort()" ${connected ? '' : 'disabled'} class="px-4 py-2 rounded-xl bg-rose-700 text-white font-extrabold">Disconnect</button>
+            </div>
+            <div class="text-[11px] ${serialSupported ? 'text-emerald-300' : 'text-rose-300'}">
+              ${serialSupported ? 'Web Serial supported in this browser.' : 'Web Serial unavailable. Use current Windows browser Chrome/Edge and open the HTTPS GitHub Pages URL.'}
+            </div>
+            <div>
+              <label class="text-slate-400 block mb-1">Paper Width</label>
+              <select id="pr-set-paper" onchange="state.settings.paperWidth = this.value; saveState(false);" class="w-full sm:w-56 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white">
+                <option value="58mm" ${state.settings.paperWidth === '58mm' ? 'selected' : ''}>58mm</option>
+                <option value="80mm" ${state.settings.paperWidth === '80mm' ? 'selected' : ''}>80mm</option>
+              </select>
+            </div>
+          </div>
+          <div class="text-[11px] text-slate-400">
+            If Windows does not expose an outgoing Bluetooth COM port for MPT-II, the original browser print-dialog method remains available as a fallback.
+          </div>
+        </div>
+      `;
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       state.selectedDate = getTodayLocalDateString();
       saveState(false);
@@ -1877,7 +2094,10 @@
       renderAll();
       openAuthModal();
       await pullFromFirebase().catch(() => {});
-      await reconnectSavedBluetoothPrinter(true);
+      await autoReconnectMpt2SerialPort();
+      if (navigator.serial && navigator.serial.addEventListener) {
+        navigator.serial.addEventListener('connect', () => autoReconnectMpt2SerialPort());
+      }
     });
   </script>
 </body>
