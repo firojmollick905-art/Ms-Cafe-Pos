@@ -1306,6 +1306,31 @@
       showToast(`Added ${name}`);
     }
 
+    function editMenuDishAutoSave(id) {
+      const nameInp = document.getElementById('edit-dish-name-' + id);
+      const priceInp = document.getElementById('edit-dish-price-' + id);
+      const item = state.menu.find(m => m.id === id);
+      if (!item || !nameInp || !priceInp) return;
+      const nVal = nameInp.value.trim();
+      const pVal = Number(priceInp.value);
+      if (!nVal || !pVal || pVal <= 0) { showToast('Enter valid name and price'); return; }
+      item.name = nVal;
+      item.price = pVal;
+      saveState(true);
+      renderAll();
+      showToast(`Updated ${item.name} (${formatINR(item.price)})`);
+    }
+
+    function deleteMenuDishAutoSave(id) {
+      const idx = state.menu.findIndex(m => m.id === id);
+      if (idx < 0) return;
+      const removed = state.menu[idx];
+      state.menu.splice(idx, 1);
+      saveState(true);
+      renderAll();
+      showToast(`Deleted ${removed.name}`);
+    }
+
     function renderMenuView() {
       const mq = (menuSearchQuery || '').trim().toLowerCase();
       const filtered = state.menu.filter(item => {
@@ -1335,9 +1360,19 @@
           </div>
           <div class="overflow-x-auto max-h-[55vh]">
             <table class="w-full text-left">
-              <thead><tr class="border-b border-slate-800 text-slate-400"><th class="py-2">Item Name</th><th class="py-2">Category</th><th class="py-2 text-right">Price</th></tr></thead>
+              <thead><tr class="border-b border-slate-800 text-slate-400"><th class="py-2">Item Name</th><th class="py-2">Category</th><th class="py-2">Price ₹</th><th class="py-2 text-right">Actions</th></tr></thead>
               <tbody class="divide-y divide-slate-800/70">
-                ${filtered.map(m => `<tr><td class="py-2 font-bold text-white">${m.name}</td><td class="py-2 text-amber-300">${m.category}</td><td class="py-2 text-right font-extrabold text-emerald-400">${formatINR(m.price)}</td></tr>`).join('')}
+                ${filtered.map(m => `
+                  <tr>
+                    <td class="py-2 pr-2"><input id="edit-dish-name-${m.id}" type="text" value="${m.name}" class="w-full min-w-[160px] bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 font-bold text-white" /></td>
+                    <td class="py-2 px-2 text-amber-300">${m.category}</td>
+                    <td class="py-2 px-2"><input id="edit-dish-price-${m.id}" type="number" value="${m.price}" class="w-20 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 font-extrabold text-emerald-400" /></td>
+                    <td class="py-2 pl-2 text-right whitespace-nowrap space-x-1">
+                      <button onclick="editMenuDishAutoSave('${m.id}')" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold">Save</button>
+                      <button onclick="deleteMenuDishAutoSave('${m.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 font-bold">Delete</button>
+                    </td>
+                  </tr>
+                `).join('')}
               </tbody>
             </table>
           </div>
@@ -1442,6 +1477,28 @@
       showToast(`Saved ${name}`);
     }
 
+    function changeStaffPasswordAutoSave(id) {
+      if (!isAdminRole()) return;
+      const inp = document.getElementById('stf-edit-pass-' + id);
+      const m = state.staff.find(x => x.id === id);
+      if (!inp || !m) return;
+      m.password = inp.value.trim();
+      saveState(true);
+      renderAll();
+      showToast(`Password updated for ${m.name}`);
+    }
+
+    function removeStaffAutoSave(id) {
+      if (!isAdminRole()) return;
+      const idx = state.staff.findIndex(x => x.id === id);
+      if (idx < 0) return;
+      const removed = state.staff[idx];
+      state.staff.splice(idx, 1);
+      saveState(true);
+      renderAll();
+      showToast(`Removed ${removed.name}`);
+    }
+
     function toggleStaffActiveAutoSave(id) {
       if (!isAdminRole()) return;
       const m = state.staff.find(x => x.id === id);
@@ -1470,7 +1527,16 @@
             ${state.staff.map(s => `
               <div class="card-elevated p-3 space-y-2">
                 <div class="font-bold text-white">${s.name} <span class="text-amber-300">(${s.role})</span></div>
-                ${admin ? `<button onclick="toggleStaffActiveAutoSave('${s.id}')" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-bold">${s.active ? 'Block' : 'Allow'}</button>` : ''}
+                ${admin ? `
+                  <div class="flex gap-1.5">
+                    <input id="stf-edit-pass-${s.id}" type="text" value="${s.password || ''}" placeholder="New Password" class="flex-1 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white text-[11px]" />
+                    <button onclick="changeStaffPasswordAutoSave('${s.id}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold text-[11px]">Change Pass</button>
+                  </div>
+                  <div class="flex items-center justify-between pt-1">
+                    <button onclick="toggleStaffActiveAutoSave('${s.id}')" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-bold">${s.active ? 'Block' : 'Allow'}</button>
+                    <button onclick="removeStaffAutoSave('${s.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 font-bold">Remove</button>
+                  </div>
+                ` : ''}
               </div>
             `).join('')}
           </div>
@@ -1918,7 +1984,6 @@
       else if (e.key === 'Escape') {
         const m = document.getElementById('bt-scanner-modal');
         if (m) m.classList.add('hidden');
-        closeBillDeleteModal();
         toggleMobileSidebar(false);
       }
     });
