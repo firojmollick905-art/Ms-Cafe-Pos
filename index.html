@@ -90,7 +90,7 @@
     #direct-print-sheet { display: none; }
     @media print {
       @page { margin: 0mm; }
-      #pos-app-root, #auth-modal, #toast-banner, #bt-scanner-modal {
+      #pos-app-root, #auth-modal, #bill-delete-modal, #toast-banner, #bt-scanner-modal {
         display: none !important;
       }
       body {
@@ -193,6 +193,26 @@
   </div>
 
   <div id="toast-banner" class="fixed bottom-14 right-4 z-[80] hidden bg-slate-900 border border-amber-400/60 text-amber-200 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold"></div>
+
+  <div id="bill-delete-modal" class="fixed inset-0 z-[70] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="card-surface w-full max-w-md p-5 space-y-4 border border-rose-500/40 text-xs">
+      <div class="flex items-center justify-between pb-2.5 border-b border-slate-800">
+        <div>
+          <h3 id="delete-bill-title" class="text-base font-bold text-rose-400">Delete Bill</h3>
+          <p id="delete-bill-desc" class="text-[11px] text-slate-300 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeBillDeleteModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div>
+        <label class="text-slate-400 block mb-1">Admin Password</label>
+        <input id="delete-bill-admin-pass" type="password" placeholder="Enter Admin password to delete bill" onkeydown="if(event.key==='Enter') confirmDeleteBillWithAdminPass()" class="w-full bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeBillDeleteModal()" class="px-3 py-2 rounded-xl text-slate-400 hover:text-white font-semibold">Cancel</button>
+        <button type="button" onclick="confirmDeleteBillWithAdminPass()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold">Confirm Delete Bill</button>
+      </div>
+    </div>
+  </div>
 
   <div id="auth-modal" class="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-3">
     <div class="card-surface w-full max-w-md p-5 sm:p-6 shadow-2xl space-y-4 border border-amber-400/40 text-xs">
@@ -683,7 +703,11 @@
           const amt = it.amount > 0 ? it.amount : (Number(it.rate || 0) * Number(it.qty || 1));
           out += `${it.name} x${it.qty} = Rs.${amt}\n`;
         });
-        out += sep + `TOTAL: Rs.${Math.round(Number(order.amount) || 0)}\n` + sep;
+        const totLabel = 'TOTAL:';
+        const totVal = `Rs.${Math.round(Number(order.amount) || 0)}`;
+        const cols = (state.settings.paperWidth === '80mm') ? 48 : 32;
+        const pad = Math.max(1, cols - (totLabel.length + totVal.length));
+        out += sep + totLabel + ' '.repeat(pad) + totVal + '\n' + sep;
       }
       out += '\n'.repeat(Math.max(2, Math.min(8, Number(state.settings.feedLines) || 3)));
       return encoder.encode(out);
@@ -739,7 +763,7 @@
               return `<div style="display:flex;justify-content:space-between;"><span>${it.name} x${it.qty}</span><strong>${formatINR(amt)}</strong></div>`;
             }).join('')}
             <hr style="border-top:1px dashed #000;margin:4px 0;"/>
-            <div style="display:flex;justify-content:space-between;font-weight:800;"><span>TOTAL</span><span>${formatINR(order.amount)}</span></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;width:100%;font-weight:800;"><span>TOTAL</span><span style="text-align:right;margin-left:auto;">${formatINR(order.amount)}</span></div>
           </div>`;
 
       sheet.style.width = wPx;
@@ -1203,6 +1227,43 @@
       `;
     }
 
+    let pendingDeleteOrderId = null;
+
+    function requestDeleteBill(orderId) {
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      pendingDeleteOrderId = orderId;
+      document.getElementById('delete-bill-title').textContent = `Delete Bill ${ord.id}`;
+      document.getElementById('delete-bill-desc').textContent = `Bill ${ord.id} (${ord.type}, ${formatINR(ord.amount)}) will be permanently deleted. Enter Admin password to confirm.`;
+      const inp = document.getElementById('delete-bill-admin-pass');
+      inp.value = '';
+      document.getElementById('bill-delete-modal').classList.remove('hidden');
+      setTimeout(() => inp.focus(), 50);
+    }
+
+    function closeBillDeleteModal() {
+      pendingDeleteOrderId = null;
+      document.getElementById('bill-delete-modal').classList.add('hidden');
+    }
+
+    function confirmDeleteBillWithAdminPass() {
+      if (!pendingDeleteOrderId) return;
+      const enteredPass = (document.getElementById('delete-bill-admin-pass').value || '').trim();
+      if (enteredPass !== getAdminPasswordValue()) {
+        showToast('Wrong Admin password — bill not deleted');
+        return;
+      }
+      const idx = state.orders.findIndex(o => o.id === pendingDeleteOrderId);
+      if (idx >= 0) {
+        const deleted = state.orders[idx];
+        state.orders.splice(idx, 1);
+        saveState(true);
+        renderAll();
+        showToast(`Bill ${deleted.id} deleted`);
+      }
+      closeBillDeleteModal();
+    }
+
     function renderOrdersView() {
       const todayStr = getTodayLocalDateString();
       const list = deduplicateOrdersList((state.orders || []).filter(o => (o.date || todayStr) === (state.selectedDate || todayStr)));
@@ -1213,7 +1274,7 @@
             <table class="w-full text-left text-xs">
               <thead><tr class="border-b border-slate-800 text-slate-400"><th class="py-2">#</th><th class="py-2">Type</th><th class="py-2">Items</th><th class="py-2">Amount</th><th class="py-2 text-right">Action</th></tr></thead>
               <tbody class="divide-y divide-slate-800/70">
-                ${list.map(o => `<tr><td class="py-2.5 font-bold text-amber-300">${o.id}</td><td class="py-2.5">${o.type} ${o.table !== '-' ? '(' + o.table + ')' : ''}</td><td class="py-2.5 text-slate-300">${o.items}</td><td class="py-2.5 font-bold">${formatINR(o.amount)}</td><td class="py-2.5 text-right space-x-1"><button onclick="reprintKotByOrderId('${o.id}')" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 font-bold">KOT</button><button onclick="openPrintBillForOrderById('${o.id}')" class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 font-bold">Bill</button></td></tr>`).join('')}
+                ${list.map(o => `<tr><td class="py-2.5 font-bold text-amber-300">${o.id}</td><td class="py-2.5">${o.type} ${o.table !== '-' ? '(' + o.table + ')' : ''}</td><td class="py-2.5 text-slate-300">${o.items}</td><td class="py-2.5 font-bold">${formatINR(o.amount)}</td><td class="py-2.5 text-right space-x-1"><button onclick="reprintKotByOrderId('${o.id}')" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 font-bold">KOT</button><button onclick="openPrintBillForOrderById('${o.id}')" class="px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 font-bold">Bill</button><button onclick="requestDeleteBill('${o.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold">Delete</button></td></tr>`).join('')}
               </tbody>
             </table>
           `}
@@ -1857,6 +1918,7 @@
       else if (e.key === 'Escape') {
         const m = document.getElementById('bt-scanner-modal');
         if (m) m.classList.add('hidden');
+        closeBillDeleteModal();
         toggleMobileSidebar(false);
       }
     });
