@@ -106,6 +106,8 @@
         font-family: 'Courier New', Courier, monospace !important;
         margin: 0 !important;
         padding: 0 !important;
+        box-sizing: border-box !important;
+        max-width: 100% !important;
       }
     }
   </style>
@@ -685,6 +687,35 @@
       });
     }
 
+    // Receipt-only helpers: 32 columns for 58mm and 48 columns for 80mm paper.
+    function wrapReceiptText(value, width) {
+      const words = String(value || '').trim().split(/\s+/).filter(Boolean);
+      const result = [];
+      let line = '';
+      for (const word of words) {
+        if (word.length > width) {
+          if (line) { result.push(line); line = ''; }
+          for (let i = 0; i < word.length; i += width) result.push(word.slice(i, i + width));
+          continue;
+        }
+        const candidate = line ? line + ' ' + word : word;
+        if (candidate.length > width) {
+          if (line) result.push(line);
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+      if (line) result.push(line);
+      return result;
+    }
+
+    function receiptAmountLine(qty, amount, columns) {
+      const left = `x${Number(qty) || 1}`;
+      const right = `Rs.${Math.round(Number(amount) || 0)}`;
+      return left + ' '.repeat(Math.max(1, columns - left.length - right.length)) + right;
+    }
+
     function buildEscPosReceiptBytes(order, mode, kotNo) {
       const encoder = new TextEncoder();
       const lines = parseOrderItemLines(order);
@@ -697,17 +728,21 @@
         lines.forEach(it => { out += `${it.name}  x${it.qty}\n`; });
         out += sep;
       } else {
-        out += 'BILL RECEIPT\n' + sep + '\x1B\x61\x00';
-        out += `Bill: ${order.id || ''} | ${order.time || ''} | ${order.payment || 'Cash'}\n` + sep;
+        const cols = (state.settings.paperWidth === '80mm') ? 48 : 32;
+        const receiptSep = '-'.repeat(cols) + '\n';
+        out += 'BILL RECEIPT\n' + receiptSep + '\x1B\x61\x00';
+        out += `Bill: ${order.id || ''} | ${order.time || ''} | ${order.payment || 'Cash'}\n` + receiptSep;
         lines.forEach(it => {
-          const amt = it.amount > 0 ? it.amount : (Number(it.rate || 0) * Number(it.qty || 1));
-          out += `${it.name} x${it.qty} = Rs.${amt}\n`;
+          const qty = Number(it.qty) || 1;
+          const amt = Number(it.amount) > 0 ? Number(it.amount) : (Number(it.rate || 0) * qty);
+          wrapReceiptText(it.name, cols).forEach(nameLine => { out += nameLine + '\n'; });
+          out += receiptAmountLine(qty, amt, cols) + '\n';
         });
         const totLabel = 'TOTAL:';
         const totVal = `Rs.${Math.round(Number(order.amount) || 0)}`;
-        const cols = (state.settings.paperWidth === '80mm') ? 48 : 32;
         const pad = Math.max(1, cols - (totLabel.length + totVal.length));
-        out += sep + totLabel + ' '.repeat(pad) + totVal + '\n' + sep;
+        out += receiptSep + totLabel + ' '.repeat(pad) + totVal + '\n' + receiptSep;
+        out += '\x1B\x61\x01Thank You Visit Again\n\x1B\x61\x00';
       }
       out += '\n'.repeat(Math.max(2, Math.min(8, Number(state.settings.feedLines) || 3)));
       return encoder.encode(out);
@@ -753,20 +788,25 @@
             <hr style="border-top:1px dashed #000;margin:4px 0;"/>
             ${lines.map(it => `<div style="display:flex;justify-content:space-between;"><span>${it.name}</span><strong>x${it.qty}</strong></div>`).join('')}
           </div>`
-        : `<div style="width:${wPx};color:#000;background:#fff;font-family:'Courier New',monospace;font-size:10px;">
+        : `<div style="width:${wPx};max-width:${wPx};box-sizing:border-box;overflow:hidden;color:#000;background:#fff;font-family:'Courier New',monospace;font-size:10px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;">
             <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:3px;margin-bottom:4px;"><strong>${state.settings.cafeName}</strong><br/>BILL ${order.id}</div>
             <div>Date: ${order.date || getTodayLocalDateString()} | ${order.time}</div>
             <div>Pay: ${order.payment || 'Cash'}</div>
             <hr style="border-top:1px dashed #000;margin:4px 0;"/>
             ${lines.map(it => {
-              const amt = it.amount > 0 ? it.amount : (Number(it.rate || 0) * Number(it.qty || 1));
-              return `<div style="display:flex;justify-content:space-between;"><span>${it.name} x${it.qty}</span><strong>${formatINR(amt)}</strong></div>`;
+              const qty = Number(it.qty) || 1;
+              const amt = Number(it.amount) > 0 ? Number(it.amount) : (Number(it.rate || 0) * qty);
+              const itemName = wrapReceiptText(it.name, is58 ? 32 : 48).map(name => `<div style="width:100%;overflow-wrap:anywhere;">${name}</div>`).join('');
+              return `${itemName}<div style="display:flex;justify-content:space-between;width:100%;white-space:pre;"><span>x${qty}</span><strong>${formatINR(amt)}</strong></div>`;
             }).join('')}
             <hr style="border-top:1px dashed #000;margin:4px 0;"/>
             <div style="display:flex;justify-content:space-between;align-items:center;width:100%;font-weight:800;"><span>TOTAL</span><span style="text-align:right;margin-left:auto;">${formatINR(order.amount)}</span></div>
+            <div style="text-align:center;border-top:1px dashed #000;margin-top:5px;padding-top:5px;font-weight:bold;">Thank You Visit Again</div>
           </div>`;
 
       sheet.style.width = wPx;
+      sheet.style.maxWidth = wPx;
+      sheet.style.boxSizing = 'border-box';
       sheet.innerHTML = html;
       isPrintingNow = true;
       try {
