@@ -765,7 +765,10 @@
 
     async function executeDirectPrint(order, mode, kotNo) {
       if (isPrintingNow) return false;
-      if (btUniversal.connected && btUniversal.characteristic) {
+      // KOT uses the same browser print path that is already working for Bills.
+      // Avoid the Bluetooth write path for KOT, which can report a write without
+      // producing a kitchen slip on some paired thermal-printer profiles.
+      if (mode !== 'KOT' && btUniversal.connected && btUniversal.characteristic) {
         const sent = await sendBytesToBluetoothPrinter(buildEscPosReceiptBytes(order, mode, kotNo));
         if (sent) {
           showToast(`${mode} printed directly on ${btUniversal.name}`);
@@ -813,19 +816,38 @@
       }
     }
 
-    async function printCurrentCartKotOnly() {
+    function printCurrentCartKotOnly() {
       if (!Array.isArray(state.cart) || state.cart.length === 0) {
         showToast('Add menu items first');
         return;
       }
-      const unsent = getUnsentKotLinesFromCart();
-      if (unsent.length === 0) {
-        showToast('No new items added since last KOT');
+
+      // Normally print only quantities not yet sent to the kitchen.
+      // If an earlier failed print left every line marked as sent,
+      // a manual KOT button press must still be able to print the cart.
+      let kotLines = getUnsentKotLinesFromCart();
+      if (kotLines.length === 0) {
+        kotLines = state.cart.map(c => {
+          const qty = Number(c.qty) || 0;
+          const rate = Number(c.price) || 0;
+          return {
+            menuId: c.menuId,
+            name: c.name,
+            qty,
+            rate,
+            amount: rate * qty
+          };
+        }).filter(c => c.qty > 0);
+      }
+
+      if (kotLines.length === 0) {
+        showToast('Add menu items first');
         return;
       }
+
       const billDate = getTodayLocalDateString();
       state.selectedDate = billDate;
-      const itemsText = unsent.map(c => `${c.name} x${c.qty}`).join(', ');
+      const itemsText = kotLines.map(c => `${c.name} x${c.qty}`).join(', ');
       const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const tableLabel = state.posOrderType === 'Dine In' ? state.posTableId : state.posOrderType;
 
@@ -834,26 +856,32 @@
         type: state.posOrderType,
         table: tableLabel,
         items: itemsText,
-        itemLines: unsent,
-        amount: unsent.reduce((s, x) => s + x.amount, 0),
+        itemLines: kotLines,
+        amount: kotLines.reduce((s, x) => s + x.amount, 0),
         payment: state.posPaymentMethod || 'Cash',
         time: timeNow,
         date: billDate
       };
 
       const kotNo = recordKotPrint(kotObj);
-      const dispatched = await executeDirectPrint(kotObj, 'KOT', kotNo);
 
-      if (!dispatched) {
-        showToast('KOT was not sent. Please try printing again.');
-        return;
-      }
+      // Invoke the print routine directly from the button click (no await
+      // before it), so browser print retains the user's click activation.
+      executeDirectPrint(kotObj, 'KOT', kotNo).then(dispatched => {
+        if (!dispatched) {
+          showToast('KOT was not sent. Please try printing again.');
+          return;
+        }
 
-      // Mark quantities as sent only after the print routine dispatched the KOT.
-      state.cart.forEach(c => { c.sentKotQty = Number(c.qty) || 0; });
-      persistCurrentCartToTableIfDineIn();
-      saveState(true);
-      renderAll();
+        // Commit the sent quantities only after the print routine dispatches.
+        state.cart.forEach(c => { c.sentKotQty = Number(c.qty) || 0; });
+        persistCurrentCartToTableIfDineIn();
+        saveState(true);
+        renderAll();
+      }).catch(error => {
+        console.error('KOT print failed:', error);
+        showToast('KOT print failed. Please check the printer and try again.');
+      });
     }
 
     function saveOrUpdateCustomer(phone, name, amount) {
