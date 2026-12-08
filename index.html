@@ -764,12 +764,12 @@
     }
 
     async function executeDirectPrint(order, mode, kotNo) {
-      if (isPrintingNow) return;
+      if (isPrintingNow) return false;
       if (btUniversal.connected && btUniversal.characteristic) {
         const sent = await sendBytesToBluetoothPrinter(buildEscPosReceiptBytes(order, mode, kotNo));
         if (sent) {
           showToast(`${mode} printed directly on ${btUniversal.name}`);
-          return;
+          return true;
         }
       }
 
@@ -807,12 +807,13 @@
       isPrintingNow = true;
       try {
         window.print();
+        return true;
       } finally {
         setTimeout(() => { isPrintingNow = false; }, 800);
       }
     }
 
-    function printCurrentCartKotOnly() {
+    async function printCurrentCartKotOnly() {
       if (!Array.isArray(state.cart) || state.cart.length === 0) {
         showToast('Add menu items first');
         return;
@@ -828,9 +829,6 @@
       const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const tableLabel = state.posOrderType === 'Dine In' ? state.posTableId : state.posOrderType;
 
-      state.cart.forEach(c => { c.sentKotQty = Number(c.qty) || 0; });
-      persistCurrentCartToTableIfDineIn();
-
       const kotObj = {
         id: 'KOT-TOKEN',
         type: state.posOrderType,
@@ -842,10 +840,20 @@
         time: timeNow,
         date: billDate
       };
+
       const kotNo = recordKotPrint(kotObj);
+      const dispatched = await executeDirectPrint(kotObj, 'KOT', kotNo);
+
+      if (!dispatched) {
+        showToast('KOT was not sent. Please try printing again.');
+        return;
+      }
+
+      // Mark quantities as sent only after the print routine dispatched the KOT.
+      state.cart.forEach(c => { c.sentKotQty = Number(c.qty) || 0; });
+      persistCurrentCartToTableIfDineIn();
       saveState(true);
       renderAll();
-      executeDirectPrint(kotObj, 'KOT', kotNo);
     }
 
     function saveOrUpdateCustomer(phone, name, amount) {
