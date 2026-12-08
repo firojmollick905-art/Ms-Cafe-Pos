@@ -685,13 +685,12 @@
       });
     }
 
-    // Receipt layout helper. Produces a single fixed-width line:
-    // x3 ................. Rs.420
-    function buildReceiptQtyAmountLine(qty, amount, columns) {
-      const left = `x${Number(qty) || 1}`;
-      const right = `Rs.${Math.round(Number(amount) || 0)}`;
-      const dotCount = Math.max(1, columns - left.length - right.length - 2);
-      return left + ' ' + '.'.repeat(dotCount) + ' ' + right;
+    // Receipt layout helper: unit price x quantity = line total.
+    function buildReceiptQtyAmountLine(qty, rate, amount) {
+      const count = Number(qty) || 1;
+      const unitPrice = Math.round(Number(rate) > 0 ? Number(rate) : (Number(amount) || 0) / count);
+      const lineTotal = Math.round(Number(amount) || 0);
+      return `Rs.${unitPrice} x ${count} = Rs.${lineTotal}`;
     }
 
     function wrapReceiptItemName(value, columns) {
@@ -734,7 +733,7 @@
           const qty = Number(it.qty) || 1;
           const amt = Number(it.amount) > 0 ? Number(it.amount) : (Number(it.rate || 0) * qty);
           wrapReceiptItemName(it.name, cols).forEach(name => { out += name + '\n'; });
-          out += buildReceiptQtyAmountLine(qty, amt, cols) + '\n';
+          out += buildReceiptQtyAmountLine(qty, it.rate, amt) + '\n';
         });
         const totLabel = 'TOTAL:';
         const totVal = `Rs.${Math.round(Number(order.amount) || 0)}`;
@@ -795,7 +794,7 @@
               const qty = Number(it.qty) || 1;
               const amt = Number(it.amount) > 0 ? Number(it.amount) : (Number(it.rate || 0) * qty);
               const names = wrapReceiptItemName(it.name, is58 ? 32 : 48).map(name => `<div style="white-space:normal;overflow-wrap:anywhere;">${name}</div>`).join('');
-              const qtyPrice = buildReceiptQtyAmountLine(qty, amt, is58 ? 32 : 48);
+              const qtyPrice = buildReceiptQtyAmountLine(qty, it.rate, amt);
               return `${names}<div style="white-space:pre;overflow:hidden;">${qtyPrice}</div>`;
             }).join('')}
             <hr style="border-top:1px dashed #000;margin:4px 0;"/>
