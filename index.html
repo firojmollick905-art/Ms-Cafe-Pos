@@ -106,8 +106,6 @@
         font-family: 'Courier New', Courier, monospace !important;
         margin: 0 !important;
         padding: 0 !important;
-        box-sizing: border-box !important;
-        max-width: 100% !important;
       }
     }
   </style>
@@ -687,33 +685,33 @@
       });
     }
 
-    // Receipt-only helpers: 32 columns for 58mm and 48 columns for 80mm paper.
-    function wrapReceiptText(value, width) {
-      const words = String(value || '').trim().split(/\s+/).filter(Boolean);
-      const result = [];
-      let line = '';
-      for (const word of words) {
-        if (word.length > width) {
-          if (line) { result.push(line); line = ''; }
-          for (let i = 0; i < word.length; i += width) result.push(word.slice(i, i + width));
-          continue;
-        }
-        const candidate = line ? line + ' ' + word : word;
-        if (candidate.length > width) {
-          if (line) result.push(line);
-          line = word;
-        } else {
-          line = candidate;
-        }
-      }
-      if (line) result.push(line);
-      return result;
-    }
-
-    function receiptAmountLine(qty, amount, columns) {
+    // Receipt layout helper. Produces a single fixed-width line:
+    // x3 ................. Rs.420
+    function buildReceiptQtyAmountLine(qty, amount, columns) {
       const left = `x${Number(qty) || 1}`;
       const right = `Rs.${Math.round(Number(amount) || 0)}`;
-      return left + ' '.repeat(Math.max(1, columns - left.length - right.length)) + right;
+      const dotCount = Math.max(1, columns - left.length - right.length - 2);
+      return left + ' ' + '.'.repeat(dotCount) + ' ' + right;
+    }
+
+    function wrapReceiptItemName(value, columns) {
+      const words = String(value || '').trim().split(/\s+/).filter(Boolean);
+      const rows = [];
+      let row = '';
+      for (const word of words) {
+        if (row && (row + ' ' + word).length > columns) {
+          rows.push(row);
+          row = word;
+        } else {
+          row = row ? row + ' ' + word : word;
+        }
+        if (row.length > columns) {
+          rows.push(row.slice(0, columns));
+          row = row.slice(columns);
+        }
+      }
+      if (row) rows.push(row);
+      return rows;
     }
 
     function buildEscPosReceiptBytes(order, mode, kotNo) {
@@ -729,19 +727,19 @@
         out += sep;
       } else {
         const cols = (state.settings.paperWidth === '80mm') ? 48 : 32;
-        const receiptSep = '-'.repeat(cols) + '\n';
-        out += 'BILL RECEIPT\n' + receiptSep + '\x1B\x61\x00';
-        out += `Bill: ${order.id || ''} | ${order.time || ''} | ${order.payment || 'Cash'}\n` + receiptSep;
+        const billSep = '-'.repeat(cols) + '\n';
+        out += 'BILL RECEIPT\n' + billSep + '\x1B\x61\x00';
+        out += `Bill: ${String(order.id || '').replace(/^#/, '')} | ${order.time || ''} | ${order.payment || 'Cash'}\n` + billSep;
         lines.forEach(it => {
           const qty = Number(it.qty) || 1;
           const amt = Number(it.amount) > 0 ? Number(it.amount) : (Number(it.rate || 0) * qty);
-          wrapReceiptText(it.name, cols).forEach(nameLine => { out += nameLine + '\n'; });
-          out += receiptAmountLine(qty, amt, cols) + '\n';
+          wrapReceiptItemName(it.name, cols).forEach(name => { out += name + '\n'; });
+          out += buildReceiptQtyAmountLine(qty, amt, cols) + '\n';
         });
         const totLabel = 'TOTAL:';
         const totVal = `Rs.${Math.round(Number(order.amount) || 0)}`;
         const pad = Math.max(1, cols - (totLabel.length + totVal.length));
-        out += receiptSep + totLabel + ' '.repeat(pad) + totVal + '\n' + receiptSep;
+        out += billSep + totLabel + ' '.repeat(pad) + totVal + '\n' + billSep;
         out += '\x1B\x61\x01Thank You Visit Again\n\x1B\x61\x00';
       }
       out += '\n'.repeat(Math.max(2, Math.min(8, Number(state.settings.feedLines) || 3)));
@@ -788,16 +786,17 @@
             <hr style="border-top:1px dashed #000;margin:4px 0;"/>
             ${lines.map(it => `<div style="display:flex;justify-content:space-between;"><span>${it.name}</span><strong>x${it.qty}</strong></div>`).join('')}
           </div>`
-        : `<div style="width:${wPx};max-width:${wPx};box-sizing:border-box;overflow:hidden;color:#000;background:#fff;font-family:'Courier New',monospace;font-size:10px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;">
-            <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:3px;margin-bottom:4px;"><strong>${state.settings.cafeName}</strong><br/>BILL ${order.id}</div>
+        : `<div style="width:${wPx};max-width:${wPx};box-sizing:border-box;color:#000;background:#fff;font-family:'Courier New',monospace;font-size:${is58 ? '10px' : '8px'};line-height:1.25;overflow:hidden;">
+            <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:3px;margin-bottom:4px;"><strong>${state.settings.cafeName}</strong><br/>BILL ${String(order.id || '').replace(/^#/, '')}</div>
             <div>Date: ${order.date || getTodayLocalDateString()} | ${order.time}</div>
             <div>Pay: ${order.payment || 'Cash'}</div>
             <hr style="border-top:1px dashed #000;margin:4px 0;"/>
             ${lines.map(it => {
               const qty = Number(it.qty) || 1;
               const amt = Number(it.amount) > 0 ? Number(it.amount) : (Number(it.rate || 0) * qty);
-              const itemName = wrapReceiptText(it.name, is58 ? 32 : 48).map(name => `<div style="width:100%;overflow-wrap:anywhere;">${name}</div>`).join('');
-              return `${itemName}<div style="display:flex;justify-content:space-between;width:100%;white-space:pre;"><span>x${qty}</span><strong>${formatINR(amt)}</strong></div>`;
+              const names = wrapReceiptItemName(it.name, is58 ? 32 : 48).map(name => `<div style="white-space:normal;overflow-wrap:anywhere;">${name}</div>`).join('');
+              const qtyPrice = buildReceiptQtyAmountLine(qty, amt, is58 ? 32 : 48);
+              return `${names}<div style="white-space:pre;overflow:hidden;">${qtyPrice}</div>`;
             }).join('')}
             <hr style="border-top:1px dashed #000;margin:4px 0;"/>
             <div style="display:flex;justify-content:space-between;align-items:center;width:100%;font-weight:800;"><span>TOTAL</span><span style="text-align:right;margin-left:auto;">${formatINR(order.amount)}</span></div>
@@ -805,8 +804,6 @@
           </div>`;
 
       sheet.style.width = wPx;
-      sheet.style.maxWidth = wPx;
-      sheet.style.boxSizing = 'border-box';
       sheet.innerHTML = html;
       isPrintingNow = true;
       try {
@@ -1129,6 +1126,22 @@
       `;
     }
 
+    // Keep the search caret exactly where the user is typing after the POS rerenders.
+    function handlePosSearchInput(input) {
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const direction = input.selectionDirection || 'none';
+      posSearchQuery = input.value;
+      renderAll();
+      const restored = document.getElementById('pos-search-input');
+      if (restored) {
+        restored.focus({ preventScroll: true });
+        try {
+          restored.setSelectionRange(start, end, direction);
+        } catch (e) {}
+      }
+    }
+
     function renderPosView() {
       const todayStr = getTodayLocalDateString();
       const q = (posSearchQuery || '').trim().toLowerCase();
@@ -1210,7 +1223,7 @@
           <div class="lg:col-span-7 card-surface p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-base font-bold text-white">Menu (${filteredMenu.length})</h2>
-              <input id="pos-search-input" type="text" value="${posSearchQuery}" oninput="posSearchQuery = this.value; renderAll();" placeholder="Search item..." class="w-full sm:w-64 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
+              <input id="pos-search-input" type="text" value="${posSearchQuery}" oninput="handlePosSearchInput(this);" placeholder="Search item..." class="w-full sm:w-64 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white" />
             </div>
             <div class="flex flex-wrap gap-1.5">
               <button onclick="state.selectedCategory = 'All'; renderAll();" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${state.selectedCategory === 'All' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">All</button>
