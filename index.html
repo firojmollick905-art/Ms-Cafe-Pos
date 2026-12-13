@@ -714,17 +714,89 @@
       return rows;
     }
 
+    function buildKotTextLines(order, kotNo, columns) {
+      const lines = parseOrderItemLines(order);
+      const width = columns || 32;
+      const sep = '='.repeat(width);
+      const dash = '-'.repeat(width);
+      const center = (value) => {
+        const text = String(value || '').trim();
+        if (text.length >= width) return text.slice(0, width);
+        const left = Math.floor((width - text.length) / 2);
+        return ' '.repeat(left) + text;
+      };
+      const wrap = (value, max) => {
+        const words = String(value || '').trim().split(/\s+/).filter(Boolean);
+        const result = [];
+        let row = '';
+        words.forEach(word => {
+          if (row && (row + ' ' + word).length > max) {
+            result.push(row);
+            row = word;
+          } else {
+            row = row ? row + ' ' + word : word;
+          }
+          while (row.length > max) {
+            result.push(row.slice(0, max));
+            row = row.slice(max);
+          }
+        });
+        if (row) result.push(row);
+        return result;
+      };
+      const rawDate = String(order.date || getTodayLocalDateString());
+      const dateMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const displayDate = dateMatch ? `${dateMatch[3]}/${dateMatch[2]}/${dateMatch[1]}` : rawDate;
+      const rawType = String(order.type || 'DINE-IN').trim();
+      const displayType = rawType.toLowerCase() === 'dine in' ? 'DINE-IN' : rawType.toUpperCase();
+      const displayKotNo = String(kotNo || 'KOT').replace(/^KOT-/i, '');
+      const totalQty = lines.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+      const output = [
+        center((state.settings && state.settings.cafeName) || 'MS CAFE & RESTAURANT'),
+        center('KITCHEN ORDER TICKET'),
+        sep,
+        `KOT No: ${displayKotNo}  Type: ${displayType}`,
+        `Date: ${displayDate}  Time: ${order.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+        `Table No: ${order.table && order.table !== '-' ? order.table : (order.type || '-')}`,
+        dash,
+        'QTY  ITEM NAME',
+        dash
+      ];
+      lines.forEach(item => {
+        const qty = String(Number(item.qty) || 0).padStart(2, ' ');
+        const nameLines = wrap(item.name, Math.max(8, width - 6));
+        nameLines.forEach((name, index) => output.push(index === 0 ? `${qty}   ${name}` : `     ${name}`));
+        const note = item.note || item.notes || item.instruction || item.specialInstructions;
+        if (note) wrap(`* ${note}`, width - 5).forEach(noteLine => output.push(`     ${noteLine}`));
+      });
+      output.push(dash);
+      const summary = `Total Items: ${lines.length}  Total Qty: ${totalQty}`;
+      output.push(summary.length <= width ? summary : `Total Items: ${lines.length}`, `Total Qty: ${totalQty}`);
+      output.push(sep);
+      return output;
+    }
+
+    function escapePrintHtml(value) {
+      return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
     function buildEscPosReceiptBytes(order, mode, kotNo) {
       const encoder = new TextEncoder();
       const lines = parseOrderItemLines(order);
       const cafe = (state.settings && state.settings.cafeName) || 'MS CAFE & RESTAURANT';
       const sep = '--------------------------------\n';
-      let out = '\x1B\x40\x1B\x61\x01\x1B\x45\x01' + cafe + '\x1B\x45\x00\n';
+      let out = mode === 'KOT'
+        // KOT only: feed paper before the first line so the cafe header is not clipped.
+        ? '\x1B\x40\x1B\x64\x02'
+        : '\x1B\x40\x1B\x61\x01\x1B\x45\x01' + cafe + '\x1B\x45\x00\n';
       if (mode === 'KOT') {
-        out += 'KITCHEN ORDER TICKET\n' + sep + '\x1B\x61\x00';
-        out += `Token: ${kotNo || 'KOT'} | ${order.type || ''} ${order.table && order.table !== '-' ? '| ' + order.table : ''}\n` + sep;
-        lines.forEach(it => { out += `${it.name}  x${it.qty}\n`; });
-        out += sep;
+        // KOT-only sample layout. Keep the bill receipt branch and all order data untouched.
+        const kotCols = (state.settings.paperWidth === '80mm') ? 48 : 32;
+        const kotLines = buildKotTextLines(order, kotNo, kotCols);
+        out += '\x1B\x61\x01\x1B\x4D\x00\x1D\x21\x00\x1B\x45\x01' + kotLines[0] + '\x1B\x45\x00\n';
+        out += '\x1B\x61\x00' + kotLines[1] + '\n'; // KOT title uses the centered text padding from buildKotTextLines; avoid double-centering.
+        out += '\x1B\x61\x00\x1B\x4D\x00\x1D\x21\x00';
+        out += kotLines.slice(2).join('\n') + '\n';
       } else {
         const cols = (state.settings.paperWidth === '80mm') ? 48 : 32;
         const billSep = '-'.repeat(cols) + '\n';
@@ -781,11 +853,8 @@
       const wPx = is58 ? '192px' : '260px';
 
       const html = mode === 'KOT'
-        ? `<div style="width:${wPx};color:#000;background:#fff;font-family:'Courier New',monospace;font-size:10px;">
-            <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:3px;margin-bottom:4px;"><strong>${state.settings.cafeName}</strong><br/>KOT (${kotNo})</div>
-            <div>${order.type} ${order.table !== '-' ? '| ' + order.table : ''} | ${order.time}</div>
-            <hr style="border-top:1px dashed #000;margin:4px 0;"/>
-            ${lines.map(it => `<div style="display:flex;justify-content:space-between;"><span>${it.name}</span><strong>x${it.qty}</strong></div>`).join('')}
+        ? `<div style="width:${wPx};box-sizing:border-box;padding:8px 5px 10px;color:#000;background:#fff;font-family:'Courier New',monospace;font-size:${is58 ? '10px' : '12px'};line-height:1.35;page-break-inside:avoid;">
+            <pre style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;">${buildKotTextLines(order, kotNo, is58 ? 32 : 48).map(escapePrintHtml).join('\n')}</pre>
           </div>`
         : `<div style="width:${wPx};max-width:${wPx};box-sizing:border-box;color:#000;background:#fff;font-family:'Courier New',monospace;font-size:${is58 ? '10px' : '8px'};line-height:1.25;overflow:hidden;">
             <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:3px;margin-bottom:4px;"><strong>${state.settings.cafeName}</strong><br/>BILL ${String(order.id || '').replace(/^#/, '')}</div>
@@ -832,7 +901,8 @@
         name: c.name,
         qty: Number(c.qty) || 0,
         rate: Number(c.rate) || 0,
-        amount: Number(c.amount) || 0
+        amount: Number(c.amount) || 0,
+        note: c.note || c.notes || c.instruction || c.specialInstructions || ''
       })).filter(c => c.qty > 0);
 
       if (kotLines.length === 0) {
