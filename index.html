@@ -403,15 +403,17 @@
     ];
 
     const NAV_ITEMS = [
-      { id: 'dashboard', label: 'Dashboard' },
+      { id: 'dashboard', label: 'Dashboard', permKey: 'canDashboard' },
       { id: 'pos', label: 'POS / New Order', permKey: 'canPos' },
-      { id: 'tables', label: 'Table Management', permKey: 'canPos' },
-      { id: 'orders', label: 'Orders', permKey: 'canPos' },
-      { id: 'menu', label: 'Menu & Price', permKey: 'canPos' },
-      { id: 'customers', label: 'Customers', permKey: 'canPos' },
+      { id: 'tables', label: 'Table Management', permKey: 'canTables' },
+      { id: 'orders', label: 'Orders', permKey: 'canOrders' },
+      { id: 'menu', label: 'Menu & Price', permKey: 'canMenu' },
+      { id: 'inventory', label: 'Inventory & Stock', adminOnly: true },
+      { id: 'customers', label: 'Customers', permKey: 'canCustomers' },
       { id: 'reports', label: 'Reports', permKey: 'canReports' },
+      { id: 'attendance', label: 'Staff Attendance', adminOnly: true },
       { id: 'staff', label: 'Staff & Access', adminOnly: true },
-      { id: 'printer', label: 'Printer & Bluetooth', permKey: 'canPos' }
+      { id: 'printer', label: 'Printer & Bluetooth', permKey: 'canPrinter' }
     ];
 
     function getTodayLocalDateString() {
@@ -452,6 +454,12 @@
         orders: [],
         menu: DEFAULT_MS_CAFE_MENU.map(m => ({ ...m })),
         staff: [],
+        inventoryStock: {},
+        inventoryLedger: [],
+        attendanceRecords: [],
+        attendanceDate: todayStr,
+        staffAdvances: [],
+        salaryPayments: [],
         settings: {
           cafeName: 'MS CAFE & RESTAURANT',
           paperWidth: '58mm',
@@ -464,11 +472,18 @@
     }
 
     function normalizeStaffRecord(s) {
+      const legacyPosAccess = s.canPos !== false;
       return {
         ...s,
         password: s.password || '',
         active: s.active !== false,
-        canPos: s.canPos !== false,
+        canDashboard: s.canDashboard !== false,
+        canPos: legacyPosAccess,
+        canTables: s.canTables === undefined ? legacyPosAccess : s.canTables !== false,
+        canOrders: s.canOrders === undefined ? legacyPosAccess : s.canOrders !== false,
+        canMenu: s.canMenu === undefined ? legacyPosAccess : s.canMenu !== false,
+        canCustomers: s.canCustomers === undefined ? legacyPosAccess : s.canCustomers !== false,
+        canPrinter: s.canPrinter === undefined ? legacyPosAccess : s.canPrinter !== false,
         canReports: s.canReports !== false
       };
     }
@@ -554,7 +569,12 @@
       if (item.adminOnly) return false;
       if (!item.permKey) return true;
       const member = state.staff.find(s => s.name === state.authSession.userName);
-      return !!(member && member.active !== false && member[item.permKey]);
+      if (!member || member.active === false) return false;
+      if (member[item.permKey] !== undefined) return !!member[item.permKey];
+      if (item.permKey === 'canDashboard') return true;
+      if (['canTables','canOrders','canMenu','canCustomers','canPrinter'].includes(item.permKey)) return member.canPos !== false;
+      if (item.permKey === 'canReports') return member.canReports !== false;
+      return true;
     }
 
     function getAllCategories() {
@@ -605,7 +625,15 @@
     function addToCart(menuId) {
       const item = state.menu.find(m => m.id === menuId);
       if (!item) return;
+      const stockRec = state.inventoryStock && state.inventoryStock[menuId];
       const existing = state.cart.find(c => c.menuId === menuId);
+      if (stockRec && stockRec.tracked === true) {
+        const alreadyInCart = existing ? Number(existing.qty) || 0 : 0;
+        if ((Number(stockRec.qty) || 0) <= alreadyInCart) {
+          showToast((Number(stockRec.qty)||0) <= 0 ? item.name + ' is out of stock' : 'Only ' + stockRec.qty + ' left in stock');
+          return;
+        }
+      }
       if (existing) existing.qty += 1;
       else state.cart.push({ menuId: item.id, name: item.name, price: item.price, qty: 1, sentKotQty: 0 });
       persistCurrentCartToTableIfDineIn();
@@ -780,6 +808,12 @@
       return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    function formatReceiptDate(dateValue) {
+      const raw = String(dateValue || getTodayLocalDateString());
+      const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return match ? `${match[3]}/${match[2]}/${match[1]}` : raw;
+    }
+
     function buildEscPosReceiptBytes(order, mode, kotNo) {
       const encoder = new TextEncoder();
       const lines = parseOrderItemLines(order);
@@ -802,7 +836,11 @@
         const cols = (state.settings.paperWidth === '80mm') ? 48 : 32;
         const billSep = '-'.repeat(cols) + '\n';
         out += '\x1B\x61\x01BILL RECEIPT\n\x1B\x61\x00' + billSep;
-        out += `Bill: ${String(order.id || '').replace(/^#/, '')} | ${order.time || ''} | ${order.payment || 'Cash'}\n` + billSep;
+        out += `Bill No: ${String(order.id || '').replace(/^#/, '')} | ${String(order.type || 'Dine In').toUpperCase()}\n`;
+        out += `Date: ${formatReceiptDate(order.date)}\n`;
+        out += `Time: ${order.time || ''}\n`;
+        out += `Table: ${order.table || '-'}\n`;
+        out += `Payment: ${order.payment || 'Cash'}\n` + billSep;
         lines.forEach(it => {
           const qty = Number(it.qty) || 1;
           const amt = Number(it.amount) > 0 ? Number(it.amount) : (Number(it.rate || 0) * qty);
@@ -859,8 +897,11 @@
           </div>`
         : `<div style="width:${wPx};max-width:${wPx};box-sizing:border-box;color:#000;background:#fff;font-family:'Courier New',monospace;font-size:${is58 ? '10px' : '8px'};line-height:1.25;overflow:hidden;">
             <div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:3px;margin-bottom:4px;"><strong>${state.settings.cafeName}</strong><br/>BILL ${String(order.id || '').replace(/^#/, '')}</div>
-            <div>Date: ${order.date || getTodayLocalDateString()} | ${order.time}</div>
-            <div>Pay: ${order.payment || 'Cash'}</div>
+            <div style="display:flex;justify-content:space-between;gap:4px;"><span>Bill No: ${String(order.id || '').replace(/^#/, '')}</span><span>${String(order.type || 'Dine In').toUpperCase()}</span></div>
+            <div>Date: ${formatReceiptDate(order.date)}</div>
+            <div>Time: ${order.time || ''}</div>
+            <div>Table: ${order.table || '-'}</div>
+            <div>Payment: ${order.payment || 'Cash'}</div>
             <hr style="border-top:1px dashed #000;margin:4px 0;"/>
             ${lines.map(it => {
               const qty = Number(it.qty) || 1;
@@ -1007,6 +1048,13 @@
       }
       const billDate = getTodayLocalDateString();
       state.selectedDate = billDate;
+      for (const cartItem of state.cart) {
+        const stockRec = state.inventoryStock && state.inventoryStock[cartItem.menuId];
+        if (stockRec && stockRec.tracked === true && (Number(stockRec.qty)||0) < (Number(cartItem.qty)||0)) {
+          showToast((cartItem.name || 'Item') + ' stock is insufficient. Available: ' + (Number(stockRec.qty)||0));
+          return;
+        }
+      }
       const total = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
       const tableLabel = state.posOrderType === 'Dine In' ? state.posTableId : '-';
       const payMethod = state.posPaymentMethod || 'Cash';
@@ -1029,7 +1077,7 @@
           type: state.posOrderType,
           table: tableLabel,
           items: itemsText,
-          itemLines: state.cart.map(c => ({ name: c.name, qty: c.qty, rate: c.price, amount: c.price * c.qty })),
+          itemLines: state.cart.map(c => ({ menuId: c.menuId || '', name: c.name, qty: c.qty, rate: c.price, amount: c.price * c.qty })),
           amount: total,
           status: 'Completed',
           payment: payMethod,
@@ -1038,6 +1086,30 @@
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           date: billDate
         };
+
+        // Deduct tracked direct menu-item stock exactly once when a bill is committed.
+        if (!state.inventoryStock || typeof state.inventoryStock !== 'object') state.inventoryStock = {};
+        if (!Array.isArray(state.inventoryLedger)) state.inventoryLedger = [];
+        if (!newOrder.inventoryStockDeducted) {
+          (newOrder.itemLines || []).forEach(line => {
+            const menuItem = state.menu.find(m => (line.menuId && m.id === line.menuId) || m.name === line.name);
+            if (!menuItem) return;
+            const stock = state.inventoryStock[menuItem.id];
+            if (!stock || stock.tracked !== true) return;
+            const qty = Math.max(0, Number(line.qty) || 0);
+            if (!qty) return;
+            const before = Number(stock.qty) || 0;
+            stock.qty = before - qty;
+            stock.updatedAt = Date.now();
+            state.inventoryLedger.unshift({
+              id: 'IL-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+              type: 'SALE', menuId: menuItem.id, itemName: menuItem.name,
+              qty: -qty, before, after: stock.qty, orderId: newOrder.id,
+              date: billDate, time: newOrder.time
+            });
+          });
+          newOrder.inventoryStockDeducted = true;
+        }
 
         saveOrUpdateCustomer(newOrder.customerPhone, newOrder.customerName, total);
         state.orders.unshift(newOrder);
@@ -1520,6 +1592,28 @@
       showToast(`Deleted ${removed.name}`);
     }
 
+    // Preserve text caret while live-search re-renders the view.
+    function restoreSearchCaret(input, elementId, updateQuery) {
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const direction = input.selectionDirection || 'none';
+      updateQuery(input.value);
+      renderAll();
+      const restored = document.getElementById(elementId);
+      if (restored) {
+        restored.focus({ preventScroll: true });
+        try { restored.setSelectionRange(start, end, direction); } catch (e) {}
+      }
+    }
+
+    function handleMenuPageSearchInput(input) {
+      restoreSearchCaret(input, 'menu-page-search-input', value => { menuSearchQuery = value; });
+    }
+
+    function handleCustomerSearchInput(input) {
+      restoreSearchCaret(input, 'customer-page-search-input', value => { customerSearchQuery = value; });
+    }
+
     function renderMenuView() {
       const mq = (menuSearchQuery || '').trim().toLowerCase();
       const filtered = state.menu.filter(item => {
@@ -1531,7 +1625,7 @@
         <div class="card-surface p-4 space-y-4 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Menu &amp; Price (${filtered.length} / ${state.menu.length})</h2>
-            <input id="menu-page-search-input" type="text" value="${menuSearchQuery}" oninput="menuSearchQuery = this.value; renderAll();" placeholder="Search item..." class="w-full sm:w-64 bg-[#090f1c] border border-amber-400/50 rounded-xl px-3 py-1.5 text-white" />
+            <input id="menu-page-search-input" type="text" dir="ltr" style="direction:ltr;text-align:left;unicode-bidi:plaintext;" value="${menuSearchQuery}" oninput="handleMenuPageSearchInput(this);" placeholder="Search item..." class="w-full sm:w-64 bg-[#090f1c] border border-amber-400/50 rounded-xl px-3 py-1.5 text-white" />
           </div>
           <div class="card-elevated p-3 space-y-2.5">
             <div class="flex flex-wrap gap-2 items-center">
@@ -1576,7 +1670,7 @@
         <div class="card-surface p-4 space-y-4 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-base font-bold text-white">Customers (${list.length})</h2>
-            <input type="text" value="${customerSearchQuery}" oninput="customerSearchQuery = this.value; renderAll();" placeholder="Search name or mobile..." class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
+            <input id="customer-page-search-input" type="text" dir="ltr" style="direction:ltr;text-align:left;unicode-bidi:plaintext;" value="${customerSearchQuery}" oninput="handleCustomerSearchInput(this);" placeholder="Search name or mobile..." class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
           </div>
           ${list.length === 0 ? `<div class="py-6 text-center text-slate-400">No customers yet</div>` : `
             <table class="w-full text-left">
@@ -1654,13 +1748,61 @@
       `;
     }
 
+    function changeAdminPasswordAutoSave() {
+      if (!isAdminRole()) return;
+      const current = document.getElementById('admin-current-password').value;
+      const next = document.getElementById('admin-new-password').value;
+      const confirm = document.getElementById('admin-confirm-password').value;
+      if (current !== getAdminPasswordValue()) {
+        showToast('Current Admin password is incorrect');
+        return;
+      }
+      if (!next || next.length < 6) {
+        showToast('New password must be at least 6 characters');
+        return;
+      }
+      if (next !== confirm) {
+        showToast('New password and confirmation do not match');
+        return;
+      }
+      if (!state.authCredentials || typeof state.authCredentials !== 'object') state.authCredentials = {};
+      state.authCredentials.adminPassword = next;
+      saveState(true);
+      document.getElementById('admin-current-password').value = '';
+      document.getElementById('admin-new-password').value = '';
+      document.getElementById('admin-confirm-password').value = '';
+      renderAll();
+      showToast('Admin password changed successfully');
+    }
+
+    function changeStaffAccessAutoSave(id, permission, enabled) {
+      if (!isAdminRole()) return;
+      const allowed = ['canDashboard','canPos','canTables','canOrders','canMenu','canCustomers','canReports','canPrinter'];
+      if (!allowed.includes(permission)) return;
+      const member = state.staff.find(x => x.id === id);
+      if (!member) return;
+      member[permission] = !!enabled;
+      if (permission === 'canPos') {
+        // Legacy master switch remains compatible with existing staff access records.
+        ['canTables','canOrders','canMenu','canCustomers','canPrinter'].forEach(key => {
+          if (!enabled) member[key] = false;
+        });
+      }
+      saveState(true);
+      renderAll();
+      showToast('Access updated for ' + member.name);
+    }
+
     function addStaffAutoSave() {
       if (!isAdminRole()) return;
       const name = document.getElementById('stf-name').value.trim();
       const role = document.getElementById('stf-role').value.trim() || 'Staff';
       const password = document.getElementById('stf-pass').value.trim();
-      if (!name) return;
-      state.staff.push(normalizeStaffRecord({ id: 'S-' + Date.now().toString().slice(-4), name, role, password, active: true, canPos: true, canReports: true }));
+      const wage = Number(document.getElementById('stf-wage').value) || 0;
+      if (!name) { showToast('Enter staff name'); return; }
+      if (state.staff.some(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase())) { showToast('Staff name already exists'); return; }
+      const staffId = 'S-' + Date.now().toString(36).toUpperCase() + '-' + Math.random().toString(36).slice(2,5).toUpperCase();
+      state.staff.push(normalizeStaffRecord({ id: staffId, name, role, password, dailyWage: Math.max(0, wage), active: true, canDashboard: true, canPos: true, canTables: true, canOrders: true, canMenu: true, canCustomers: true, canPrinter: true, canReports: true }));
       saveState(true);
       renderAll();
       showToast(`Saved ${name}`);
@@ -1697,22 +1839,269 @@
       renderAll();
     }
 
+
+    function ensureManagementState() {
+      if (!state.inventoryStock || typeof state.inventoryStock !== 'object') state.inventoryStock = {};
+      if (!Array.isArray(state.inventoryLedger)) state.inventoryLedger = [];
+      if (!Array.isArray(state.attendanceRecords)) state.attendanceRecords = [];
+      if (!Array.isArray(state.staffAdvances)) state.staffAdvances = [];
+      if (!Array.isArray(state.salaryPayments)) state.salaryPayments = [];
+    }
+
+    function setInventoryTracking(menuId, enabled) {
+      if (!isAdminRole()) return;
+      ensureManagementState();
+      const rec = state.inventoryStock[menuId] || { qty: 0, lowStock: 5 };
+      rec.tracked = !!enabled;
+      rec.qty = Number(rec.qty) || 0;
+      rec.lowStock = Math.max(0, Number(rec.lowStock) || 0);
+      state.inventoryStock[menuId] = rec;
+      saveState(true); renderAll();
+    }
+
+    function adjustInventoryStock(menuId, mode) {
+      if (!isAdminRole()) return;
+      ensureManagementState();
+      const item = state.menu.find(m => m.id === menuId);
+      if (!item) return;
+      const qtyEl = document.getElementById('inv-add-' + menuId);
+      const lowEl = document.getElementById('inv-low-' + menuId);
+      const amount = Number(qtyEl && qtyEl.value);
+      if (!Number.isFinite(amount) || amount <= 0) { showToast('Enter a valid stock quantity'); return; }
+      const rec = state.inventoryStock[menuId] || { tracked: true, qty: 0, lowStock: 5 };
+      const before = Number(rec.qty) || 0;
+      rec.tracked = true;
+      rec.qty = mode === 'set' ? amount : before + amount;
+      rec.lowStock = Math.max(0, Number(lowEl && lowEl.value) || Number(rec.lowStock) || 5);
+      rec.updatedAt = Date.now();
+      state.inventoryStock[menuId] = rec;
+      state.inventoryLedger.unshift({
+        id: 'IL-' + Date.now() + '-' + Math.random().toString(36).slice(2,7),
+        type: mode === 'set' ? 'SET' : 'STOCK IN', menuId, itemName: item.name,
+        qty: rec.qty - before, before, after: rec.qty, orderId: '',
+        date: getTodayLocalDateString(), time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})
+      });
+      saveState(true); renderAll(); showToast('Stock updated for ' + item.name);
+    }
+
+    function addInventoryMenuItem() {
+      if (!isAdminRole()) return;
+      ensureManagementState();
+      const name = (document.getElementById('inv-new-name').value || '').trim();
+      const price = Number(document.getElementById('inv-new-price').value);
+      const selectedCategory = document.getElementById('inv-new-category').value;
+      const newCategoryName = (document.getElementById('inv-new-category-name').value || '').trim();
+      const openingStock = Math.max(0, Number(document.getElementById('inv-opening-stock').value) || 0);
+      const lowStock = Math.max(0, Number(document.getElementById('inv-new-low').value) || 0);
+      if (!name || !Number.isFinite(price) || price <= 0) {
+        showToast('Enter item name and valid selling price');
+        return;
+      }
+      if (state.menu.some(m => String(m.name || '').trim().toLowerCase() === name.toLowerCase())) {
+        showToast('An item with this name already exists');
+        return;
+      }
+      let categoryId = selectedCategory;
+      if (newCategoryName) {
+        const existing = getAllCategories().find(c => String(c.label || c.id).trim().toLowerCase() === newCategoryName.toLowerCase());
+        if (existing) categoryId = existing.id;
+        else {
+          categoryId = newCategoryName;
+          if (!Array.isArray(state.customCategories)) state.customCategories = [];
+          state.customCategories.push({ id: categoryId, label: newCategoryName, accent: 'from-amber-950/80 to-slate-950' });
+        }
+      }
+      if (!categoryId) {
+        showToast('Choose or enter a category');
+        return;
+      }
+      const maxId = (state.menu || []).reduce((max, item) => {
+        const n = parseInt(String(item.id || '').replace(/\D/g, ''), 10);
+        return Number.isFinite(n) ? Math.max(max, n) : max;
+      }, 0);
+      const menuId = 'M' + String(maxId + 1).padStart(3, '0');
+      state.menu.unshift({ id: menuId, name, category: categoryId, price, available: true });
+      state.inventoryStock[menuId] = { tracked: true, qty: openingStock, lowStock, updatedAt: Date.now() };
+      state.inventoryLedger.unshift({
+        id: 'IL-' + Date.now(), type: 'OPENING', menuId, itemName: name,
+        qty: openingStock, before: 0, after: openingStock, orderId: '',
+        date: getTodayLocalDateString(),
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      saveState(true);
+      renderAll();
+      showToast('Menu item and inventory added: ' + name);
+    }
+
+    function renderInventoryView() {
+      ensureManagementState();
+      const tracked = state.menu.filter(m => state.inventoryStock[m.id] && state.inventoryStock[m.id].tracked);
+      const lowCount = tracked.filter(m => {
+        const r = state.inventoryStock[m.id]; return Number(r.qty) <= Number(r.lowStock || 0);
+      }).length;
+      return `
+        <div class="space-y-4 text-xs">
+          <div class="card-surface p-4 space-y-3">
+            <h2 class="text-base font-bold text-white">Add New Menu Item &amp; Stock</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <input id="inv-new-name" type="text" placeholder="New item name" class="bg-[#090f1c] border border-slate-700 rounded-lg px-3 py-2 text-white" />
+              <input id="inv-new-price" type="number" min="0.01" step="0.01" placeholder="Selling price ₹" class="bg-[#090f1c] border border-slate-700 rounded-lg px-3 py-2 text-white" />
+              <select id="inv-new-category" class="bg-[#090f1c] border border-slate-700 rounded-lg px-3 py-2 text-white">
+                ${getAllCategories().map(c => `<option value="${c.id}">${c.label}</option>`).join('')}
+              </select>
+              <input id="inv-new-category-name" type="text" placeholder="Or create new category" class="bg-[#090f1c] border border-slate-700 rounded-lg px-3 py-2 text-white" />
+              <input id="inv-opening-stock" type="number" min="0" step="1" value="0" placeholder="Opening stock" class="bg-[#090f1c] border border-slate-700 rounded-lg px-3 py-2 text-white" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-slate-400">Low stock alert at</label>
+              <input id="inv-new-low" type="number" min="0" value="5" class="w-24 bg-[#090f1c] border border-slate-700 rounded-lg px-3 py-2 text-white" />
+              <button onclick="addInventoryMenuItem()" class="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 font-extrabold">+ Add Item &amp; Track Stock</button>
+            </div>
+            <p class="text-slate-400">This adds the item to Menu &amp; Price and POS billing, creates the category if entered, and enables direct stock tracking.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="card-surface p-4"><div class="text-slate-400">Menu Items</div><div class="text-2xl font-extrabold text-white">${state.menu.length}</div></div>
+            <div class="card-surface p-4"><div class="text-slate-400">Tracked Stock Items</div><div class="text-2xl font-extrabold text-emerald-300">${tracked.length}</div></div>
+            <div class="card-surface p-4"><div class="text-slate-400">Low / Out of Stock</div><div class="text-2xl font-extrabold text-rose-300">${lowCount}</div></div>
+          </div>
+          <div class="card-surface p-4 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <h2 class="text-base font-bold text-white">Direct Menu Item Stock</h2>
+              <span class="text-slate-400">Bill completed → tracked stock auto deducted</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left min-w-[700px]">
+                <thead><tr class="border-b border-slate-700 text-slate-400"><th class="py-2">Track</th><th>Menu Item</th><th>Current Stock</th><th>Low Alert</th><th>Add / Set Qty</th><th>Action</th></tr></thead>
+                <tbody class="divide-y divide-slate-800">
+                  ${state.menu.map(m => {
+                    const r = state.inventoryStock[m.id] || {tracked:false,qty:0,lowStock:5};
+                    const isLow = r.tracked && Number(r.qty) <= Number(r.lowStock || 0);
+                    return `<tr>
+                      <td class="py-2"><input type="checkbox" ${r.tracked ? 'checked' : ''} onchange="setInventoryTracking('${m.id}',this.checked)" /></td>
+                      <td class="py-2 font-semibold text-white">${m.name}<div class="text-slate-500">${m.category || ''}</div></td>
+                      <td class="py-2 font-bold ${isLow ? 'text-rose-300' : 'text-emerald-300'}">${r.tracked ? Number(r.qty) : 'Not tracked'} ${isLow ? '<span class="text-rose-300">LOW</span>' : ''}</td>
+                      <td class="py-2"><input id="inv-low-${m.id}" type="number" min="0" value="${Number(r.lowStock)||5}" class="w-20 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white" /></td>
+                      <td class="py-2"><input id="inv-add-${m.id}" type="number" min="0" step="1" placeholder="Qty" class="w-24 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white" /></td>
+                      <td class="py-2 whitespace-nowrap"><button onclick="adjustInventoryStock('${m.id}','add')" class="px-2 py-1 rounded bg-emerald-500 text-slate-950 font-bold">Stock In +</button> <button onclick="adjustInventoryStock('${m.id}','set')" class="px-2 py-1 rounded bg-sky-500 text-slate-950 font-bold">Set</button></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+            <p class="text-slate-400">Enable Track and enter opening stock for each item. Only tracked menu items are deducted when a bill is saved. Existing menu items are not automatically assigned stock.</p>
+          </div>
+          <div class="card-surface p-4 space-y-2">
+            <h3 class="font-bold text-white">Recent Stock History</h3>
+            ${state.inventoryLedger.length ? `<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="py-2">Date / Time</th><th>Item</th><th>Action</th><th>Qty Change</th><th>Balance</th><th>Bill</th></tr></thead><tbody>${state.inventoryLedger.slice(0,100).map(x=>`<tr class="border-b border-slate-800"><td class="py-2">${x.date||''} ${x.time||''}</td><td>${x.itemName||''}</td><td>${x.type||''}</td><td class="${Number(x.qty)<0?'text-rose-300':'text-emerald-300'}">${Number(x.qty)>0?'+':''}${x.qty}</td><td>${x.after}</td><td>${x.orderId||'-'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="text-slate-400">No stock movement recorded yet.</p>'}
+          </div>
+        </div>`;
+    }
+
+    function getStaffMonthlySummary(staffId, monthKey) {
+      ensureManagementState();
+      const staff = state.staff.find(x => x.id === staffId);
+      const wage = Math.max(0, Number(staff && staff.dailyWage) || 0);
+      const rows = state.attendanceRecords.filter(x => x.staffId === staffId && String(x.date||'').slice(0,7) === monthKey);
+      const present = rows.filter(x => x.status === 'Present' || x.status === 'Full Day').length;
+      const half = rows.filter(x => x.status === 'Half Day').length;
+      const absent = rows.filter(x => x.status === 'Absent').length;
+      const earned = (present + half * 0.5) * wage;
+      const advances = state.staffAdvances.filter(x => x.staffId === staffId && String(x.date||'').slice(0,7) === monthKey).reduce((a,x)=>a+(Number(x.amount)||0),0);
+      const paid = state.salaryPayments.filter(x => x.staffId === staffId && x.month === monthKey).reduce((a,x)=>a+(Number(x.amount)||0),0);
+      return {present,half,absent,earned,advances,paid,balance:earned-advances-paid,wage};
+    }
+
+    function saveDailyAttendance() {
+      if (!isAdminRole()) return;
+      ensureManagementState();
+      const date = document.getElementById('att-date').value || state.attendanceDate || getTodayLocalDateString();
+      state.attendanceDate = date;
+      state.staff.filter(x=>x.active!==false).forEach(st => {
+        const el = document.getElementById('att-status-' + st.id);
+        if (!el) return;
+        const old = state.attendanceRecords.find(x=>x.staffId===st.id && x.date===date);
+        const rec = {staffId:st.id,staffName:st.name,date,status:el.value};
+        if (old) Object.assign(old,rec); else state.attendanceRecords.push(rec);
+      });
+      saveState(true); renderAll(); showToast('Attendance saved for ' + date);
+    }
+
+    function updateStaffDailyWage(staffId) {
+      if (!isAdminRole()) return;
+      const st=state.staff.find(x=>x.id===staffId); const el=document.getElementById('staff-wage-'+staffId);
+      if(!st||!el)return; st.dailyWage=Math.max(0,Number(el.value)||0); saveState(true); renderAll(); showToast('Daily wage updated');
+    }
+
+    function addStaffAdvance() {
+      if (!isAdminRole()) return;
+      ensureManagementState();
+      const id=document.getElementById('payroll-staff').value;
+      const amount=Number(document.getElementById('advance-amount').value);
+      const note=(document.getElementById('advance-note').value||'').trim();
+      const st=state.staff.find(x=>x.id===id);
+      if(!st||!Number.isFinite(amount)||amount<=0){showToast('Select staff and enter valid advance');return;}
+      state.staffAdvances.unshift({id:'ADV-'+Date.now(),staffId:id,staffName:st.name,amount,date:getTodayLocalDateString(),note});
+      saveState(true); renderAll(); showToast('Advance saved');
+    }
+
+    function payStaffSalary(staffId, monthKey) {
+      if (!isAdminRole()) return;
+      ensureManagementState();
+      const sum=getStaffMonthlySummary(staffId,monthKey);
+      const amount=Math.max(0,sum.balance);
+      if(amount<=0){showToast('No salary balance due');return;}
+      const st=state.staff.find(x=>x.id===staffId);
+      state.salaryPayments.unshift({id:'SAL-'+Date.now(),staffId,staffName:st?st.name:'',month:monthKey,amount,date:getTodayLocalDateString()});
+      saveState(true); renderAll(); showToast('Salary payment recorded: '+formatINR(amount));
+    }
+
+    function renderStaffAttendancePayrollSection() {
+      ensureManagementState();
+      const today=getTodayLocalDateString();
+      const attendanceDate=state.attendanceDate || today;
+      const month=today.slice(0,7);
+      const active=state.staff.filter(x=>x.active!==false);
+      return `
+        <div class="card-elevated p-4 mt-4 space-y-4">
+          <h3 class="text-base font-bold text-white">Attendance &amp; Salary Management</h3>
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2"><h4 class="font-bold text-amber-300">Daily Attendance</h4><input id="att-date" type="date" value="${attendanceDate}" onchange="state.attendanceDate=this.value; saveState(false); renderAll();" class="bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white" /></div>
+            ${active.length?`<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="py-2">Staff</th><th>Status</th><th>Daily Wage</th></tr></thead><tbody>${active.map(st=>{const rec=state.attendanceRecords.find(x=>x.staffId===st.id&&x.date===attendanceDate);return `<tr class="border-b border-slate-800"><td class="py-2 font-semibold text-white">${st.name}</td><td><select id="att-status-${st.id}" class="bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white"><option value="Full Day" ${!rec||rec.status==='Present'||rec.status==='Full Day'?'selected':''}>Full Day</option><option value="Half Day" ${rec&&rec.status==='Half Day'?'selected':''}>Half Day</option><option value="Absent" ${rec&&rec.status==='Absent'?'selected':''}>Absent</option></select></td><td>${formatINR(st.dailyWage||0)}</td></tr>`}).join('')}</tbody></table></div><button onclick="saveDailyAttendance()" class="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 font-bold">Save Attendance</button>`:'<p class="text-slate-400">Add staff first to record attendance.</p>'}
+          </div>
+          <div class="border-t border-slate-700 pt-3 space-y-2">
+            <h4 class="font-bold text-amber-300">Staff Daily Wage &amp; Advance</h4>
+            ${state.staff.map(st=>`<div class="flex flex-wrap items-center gap-2"><span class="w-32 text-white font-semibold">${st.name}</span><input id="staff-wage-${st.id}" type="number" min="0" value="${Number(st.dailyWage)||0}" class="w-28 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white" placeholder="Daily wage" /><button onclick="updateStaffDailyWage('${st.id}')" class="px-2 py-1 rounded bg-sky-500 text-slate-950 font-bold">Save Wage</button></div>`).join('')}
+            <div class="flex flex-wrap gap-2 pt-2"><select id="payroll-staff" class="bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-2 text-white">${state.staff.map(st=>`<option value="${st.id}">${st.name}</option>`).join('')}</select><input id="advance-amount" type="number" min="1" placeholder="Advance ₹" class="w-28 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-2 text-white" /><input id="advance-note" placeholder="Note (optional)" class="flex-1 min-w-32 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-2 text-white" /><button onclick="addStaffAdvance()" class="px-3 py-2 rounded bg-amber-500 text-slate-950 font-bold">Add Advance</button></div>
+          </div>
+          <div class="border-t border-slate-700 pt-3 space-y-2">
+            <h4 class="font-bold text-amber-300">Monthly Salary (${month})</h4>
+            ${state.staff.length?`<div class="overflow-x-auto"><table class="w-full text-left"><thead><tr class="text-slate-400 border-b border-slate-700"><th class="py-2">Staff</th><th>Present</th><th>Half</th><th>Absent</th><th>Earned</th><th>Advance</th><th>Paid</th><th>Due</th><th>Action</th></tr></thead><tbody>${state.staff.map(st=>{const z=getStaffMonthlySummary(st.id,month);return `<tr class="border-b border-slate-800"><td class="py-2 text-white">${st.name}</td><td>${z.present}</td><td>${z.half}</td><td>${z.absent}</td><td>${formatINR(z.earned)}</td><td>${formatINR(z.advances)}</td><td>${formatINR(z.paid)}</td><td class="font-bold ${z.balance>0?'text-amber-300':'text-emerald-300'}">${formatINR(z.balance)}</td><td><button onclick="payStaffSalary('${st.id}','${month}')" class="px-2 py-1 rounded bg-emerald-500 text-slate-950 font-bold">Pay Due</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="text-slate-400">No staff records.</p>'}
+            <p class="text-slate-400">Salary = (Present days + Half days × 0.5) × Daily Wage − Advances − Salary Paid.</p>
+          </div>
+        </div>`;
+    }
+
     function renderStaffView() {
       const admin = isAdminRole();
       return `
         <div class="card-surface p-4 space-y-4 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-base font-bold text-white">Staff &amp; Access</h2>
-            ${admin ? `
-              <div class="flex flex-wrap gap-2">
-                <input id="stf-name" type="text" placeholder="Staff Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
-                <input id="stf-role" type="text" placeholder="Role" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
-                <input id="stf-pass" type="text" placeholder="Password" class="w-32 bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-1.5 text-white" />
-                <button onclick="addStaffAutoSave()" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold">+ Add &amp; Save</button>
-              </div>
-            ` : ''}
+            <h2 class="text-base font-bold text-white">Staff Login &amp; Access Control</h2>
+            <p class="text-slate-400">Staff details and attendance are managed from Staff Attendance.</p>
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          ${admin ? `
+            <div class="card-elevated p-4 space-y-3">
+              <h3 class="font-bold text-amber-300">Change Admin Password</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input id="admin-current-password" type="password" autocomplete="current-password" placeholder="Current Admin Password" class="bg-[#090f1c] border border-slate-700 rounded-lg px-3 py-2 text-white" />
+                <input id="admin-new-password" type="password" autocomplete="new-password" placeholder="New Password (min 6 characters)" class="bg-[#090f1c] border border-slate-700 rounded-lg px-3 py-2 text-white" />
+                <input id="admin-confirm-password" type="password" autocomplete="new-password" placeholder="Confirm New Password" class="bg-[#090f1c] border border-slate-700 rounded-lg px-3 py-2 text-white" />
+              </div>
+              <button onclick="changeAdminPasswordAutoSave()" class="px-4 py-2 rounded-lg bg-sky-500 text-slate-950 font-bold">Update Admin Password</button>
+              <p class="text-slate-400">Current password verification is required before saving the new password.</p>
+            </div>
+          ` : ''}
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             ${state.staff.map(s => `
               <div class="card-elevated p-3 space-y-2">
                 <div class="font-bold text-white">${s.name} <span class="text-amber-300">(${s.role})</span></div>
@@ -1721,14 +2110,105 @@
                     <input id="stf-edit-pass-${s.id}" type="text" value="${s.password || ''}" placeholder="New Password" class="flex-1 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1 text-white text-[11px]" />
                     <button onclick="changeStaffPasswordAutoSave('${s.id}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold text-[11px]">Change Pass</button>
                   </div>
+                  <div class="border-t border-slate-700 pt-2 space-y-1.5">
+                    <div class="text-amber-300 font-bold">Login Module Access</div>
+                    <div class="grid grid-cols-2 gap-1.5 text-slate-300">
+                      ${[
+                        ['canDashboard','Dashboard'],
+                        ['canPos','POS / New Order'],
+                        ['canTables','Table Management'],
+                        ['canOrders','Orders'],
+                        ['canMenu','Menu & Price'],
+                        ['canCustomers','Customers'],
+                        ['canReports','Reports'],
+                        ['canPrinter','Printer & Bluetooth']
+                      ].map(([key,label]) => `<label class="flex items-center gap-1.5"><input type="checkbox" ${s[key] !== false ? 'checked' : ''} onchange="changeStaffAccessAutoSave('${s.id}','${key}',this.checked)" />${label}</label>`).join('')}
+                    </div>
+                    <p class="text-[10px] text-slate-500">Inventory &amp; Stock, Staff Attendance and Staff &amp; Access remain Admin-only.</p>
+                  </div>
                   <div class="flex items-center justify-between pt-1">
-                    <button onclick="toggleStaffActiveAutoSave('${s.id}')" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-bold">${s.active ? 'Block' : 'Allow'}</button>
-                    <button onclick="removeStaffAutoSave('${s.id}')" class="px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 font-bold">Remove</button>
+                    <span class="${s.active ? 'text-emerald-300' : 'text-rose-300'}">${s.active ? 'Login Allowed' : 'Login Blocked / Archived'}</span>
+                    <button onclick="toggleStaffActiveAutoSave('${s.id}')" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 font-bold">${s.active ? 'Block Login' : 'Allow Login'}</button>
                   </div>
                 ` : ''}
               </div>
             `).join('')}
           </div>
+          ${!state.staff.length ? '<p class="text-slate-400">No staff added yet. Add staff from the Staff Attendance side menu.</p>' : ''}
+        </div>
+      `;
+    }
+
+    function updateStaffProfileAutoSave(id) {
+      if (!isAdminRole()) return;
+      const member = state.staff.find(x => x.id === id);
+      const nameEl = document.getElementById('staff-edit-name-' + id);
+      const roleEl = document.getElementById('staff-edit-role-' + id);
+      const wageEl = document.getElementById('staff-edit-wage-' + id);
+      if (!member || !nameEl || !roleEl || !wageEl) return;
+      const name = nameEl.value.trim();
+      const role = roleEl.value.trim() || 'Staff';
+      const wage = Number(wageEl.value);
+      if (!name) { showToast('Staff name is required'); return; }
+      if (!Number.isFinite(wage) || wage < 0) { showToast('Enter a valid daily wage'); return; }
+      if (state.staff.some(x => x.id !== id && String(x.name || '').trim().toLowerCase() === name.toLowerCase())) {
+        showToast('A staff member with this name already exists'); return;
+      }
+      const oldName = member.name;
+      member.name = name;
+      member.role = role;
+      member.dailyWage = wage;
+      state.attendanceRecords.forEach(x => { if (x.staffId === id) x.staffName = name; });
+      state.staffAdvances.forEach(x => { if (x.staffId === id) x.staffName = name; });
+      state.salaryPayments.forEach(x => { if (x.staffId === id) x.staffName = name; });
+      if (state.authSession && state.authSession.role === 'Staff' && state.authSession.userName === oldName) {
+        state.authSession.userName = name;
+        state.authSession.title = role;
+      }
+      saveState(true);
+      renderAll();
+      showToast('Staff profile updated: ' + name);
+    }
+
+    function renderStaffAttendanceView() {
+      if (!isAdminRole()) return '<div class="card-surface p-4 text-rose-300">Admin access required.</div>';
+      ensureManagementState();
+      return `
+        <div class="card-surface p-4 space-y-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-white">Staff Attendance &amp; Management</h2>
+            <span class="text-slate-400">Add, update, archive staff and manage daily attendance.</span>
+          </div>
+          <div class="card-elevated p-4 space-y-3">
+            <h3 class="font-bold text-amber-300">Add New Staff</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <input id="stf-name" type="text" placeholder="Staff Name" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <input id="stf-role" type="text" placeholder="Role / Designation" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <input id="stf-wage" type="number" min="0" placeholder="Daily Wage ₹" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <input id="stf-pass" type="password" placeholder="Login Password" class="bg-[#090f1c] border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              <button onclick="addStaffAutoSave()" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold">+ Add Staff</button>
+            </div>
+            <p class="text-slate-400">Staff records are saved in the existing POS database. Login permissions are controlled separately under Staff &amp; Access.</p>
+          </div>
+          <div class="card-elevated p-4 space-y-3">
+            <h3 class="font-bold text-amber-300">Staff Directory · ${state.staff.length} Total</h3>
+            ${state.staff.length ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${state.staff.map(st => `
+              <div class="rounded-xl border border-slate-700 bg-[#0b1220] p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2"><span class="font-bold text-white">${st.name}</span><span class="text-[10px] ${st.active !== false ? 'text-emerald-300' : 'text-rose-300'}">${st.active !== false ? 'ACTIVE' : 'ARCHIVED / BLOCKED'}</span></div>
+                <input id="staff-edit-name-${st.id}" type="text" value="${String(st.name || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" placeholder="Staff Name" class="w-full bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1.5 text-white" />
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="staff-edit-role-${st.id}" type="text" value="${String(st.role || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;')}" placeholder="Role" class="min-w-0 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1.5 text-white" />
+                  <input id="staff-edit-wage-${st.id}" type="number" min="0" value="${Number(st.dailyWage)||0}" placeholder="Daily Wage" class="min-w-0 bg-[#090f1c] border border-slate-700 rounded-lg px-2 py-1.5 text-white" />
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="updateStaffProfileAutoSave('${st.id}')" class="px-3 py-1.5 rounded bg-sky-500 text-slate-950 font-bold">Save Profile</button>
+                  <button onclick="toggleStaffActiveAutoSave('${st.id}')" class="px-3 py-1.5 rounded ${st.active !== false ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'} font-bold">${st.active !== false ? 'Remove / Archive' : 'Restore Staff'}</button>
+                </div>
+                <p class="text-[10px] text-slate-500">Archive keeps old attendance and salary history; login is blocked while archived.</p>
+              </div>
+            `).join('')}</div>` : '<p class="text-slate-400">No staff yet. Add your first staff member above.</p>'}
+          </div>
+          ${renderStaffAttendancePayrollSection()}
         </div>
       `;
     }
@@ -2140,8 +2620,10 @@
         tables: renderTablesView,
         orders: renderOrdersView,
         menu: renderMenuView,
+        inventory: renderInventoryView,
         customers: renderCustomersView,
         reports: renderReportsView,
+        attendance: renderStaffAttendanceView,
         staff: renderStaffView,
         printer: renderPrinterSettingsView
       };
